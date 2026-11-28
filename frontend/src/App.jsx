@@ -7,6 +7,7 @@ const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
 const AlertsPage = lazy(() => import("./pages/AlertsPage"));
 const WebhooksPage = lazy(() => import("./pages/WebhooksPage"));
+const ApiKeysPage = lazy(() => import("./pages/ApiKeysPage"));
 
 function PageLoader() {
   return (
@@ -27,7 +28,6 @@ export default function App() {
   const [activeProject, setActiveProject] = useState(null);
   const [activePage, setActivePage] = useState("projects");
 
-  // Initialize the current KeyFlux browser-history entry.
   useEffect(() => {
     if (checkingSession) return;
 
@@ -42,7 +42,6 @@ export default function App() {
     );
   }, [checkingSession]);
 
-  // Restore the correct page when browser Back or Forward is used.
   useEffect(() => {
     function handlePopState(event) {
       const token = localStorage.getItem("keyflux_token");
@@ -68,10 +67,15 @@ export default function App() {
       const historyState = event.state;
 
       if (historyState?.keyflux) {
+        const allowedPages = [
+          "analytics",
+          "alerts",
+          "webhooks",
+          "apikeys"
+        ];
+
         setActivePage(
-          historyState.page === "analytics" ||
-          historyState.page === "alerts" ||
-          historyState.page === "webhooks"
+          allowedPages.includes(historyState.page)
             ? historyState.page
             : "projects"
         );
@@ -196,6 +200,10 @@ export default function App() {
     navigateToProjectPage(project, "webhooks");
   }
 
+  function handleOpenApiKeys(project) {
+    navigateToProjectPage(project, "apikeys");
+  }
+
   function handleBackToProjects() {
     if (
       window.history.state?.keyflux &&
@@ -248,6 +256,13 @@ export default function App() {
           onBack={handleBackToProjects}
           onLogout={handleLogout}
         />
+      ) : activePage === "apikeys" && activeProject ? (
+        <ApiKeysPage
+          project={activeProject}
+          user={user}
+          onBack={handleBackToProjects}
+          onLogout={handleLogout}
+        />
       ) : (
         <ProjectsPage
           user={user}
@@ -255,10 +270,12 @@ export default function App() {
           onOpenAnalytics={handleOpenAnalytics}
           onOpenAlerts={handleOpenAlerts}
           onOpenWebhooks={handleOpenWebhooks}
+          onOpenApiKeys={handleOpenApiKeys}
         />
       )}
     </Suspense>
   );
 }
+
 
 
