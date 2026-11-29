@@ -32,6 +32,19 @@ import {
   updateApiKeyScopes
 } from "../services/apiKeysApi";
 
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip
+} from "recharts";
+
+
 const inputClass =
   "w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10";
 
@@ -1141,47 +1154,228 @@ export default function ApiKeysPage({
               </div>
             )}
 
-            {modal === "usage" && (
-              <div className="mt-6 space-y-4">
-                <div className="flex gap-2">
-                  {[7, 30, 90].map((days) => (
-                    <button
-                      key={days}
-                      onClick={() => changeUsagePeriod(days)}
-                      className={`rounded-lg px-3 py-2 text-sm font-medium ${
-                        usageDays === days
-                          ? "bg-slate-900 text-white"
-                          : "border border-slate-300 text-slate-600 hover:bg-slate-50"
-                      }`}
-                    >
-                      {days} days
-                    </button>
-                  ))}
-                </div>
+          {modal === "usage" && (
+  <div className="mt-6 space-y-6">
+    {/* Period selector */}
+    <div className="flex gap-2">
+      {[7, 30, 90].map((days) => (
+        <button
+          key={days}
+          onClick={() => changeUsagePeriod(days)}
+          className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+            usageDays === days
+              ? "bg-slate-900 text-white"
+              : "border border-slate-300 text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          {days} days
+        </button>
+      ))}
+    </div>
 
-                {saving ? (
-                  <p className="py-8 text-center text-sm text-slate-500">
-                    Loading usage...
-                  </p>
-                ) : usage ? (
-                  <pre className="max-h-96 overflow-auto rounded-lg bg-slate-50 p-4 text-xs leading-6 text-slate-700">
-                    {JSON.stringify(usage, null, 2)}
-                  </pre>
-                ) : (
-                  <p className="py-8 text-center text-sm text-slate-500">
-                    No usage data available.
-                  </p>
-                )}
+    {saving ? (
+      <p className="py-12 text-center text-sm text-slate-500">
+        Loading usage...
+      </p>
+    ) : usage ? (
+      <>
+        {/* Summary cards */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            {
+              label: "Total requests",
+              value: usage.total_requests
+            },
+            {
+              label: "Successful",
+              value: usage.successful_requests
+            },
+            {
+              label: "Failed",
+              value: usage.failed_requests
+            },
+            {
+              label: "Avg. response",
+              value: `${Number(
+                usage.average_response_time_ms || 0
+              ).toFixed(2)} ms`
+            }
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="rounded-xl border border-slate-200 bg-white p-4"
+            >
+              <p className="text-xs font-medium text-slate-500">
+                {item.label}
+              </p>
+              <p className="mt-2 text-xl font-semibold text-slate-900">
+                {item.value ?? 0}
+              </p>
+            </div>
+          ))}
+        </div>
 
-                {error && <p className="text-sm text-red-600">{error}</p>}
+        {/* Daily request activity */}
+        <div className="rounded-xl border border-slate-200 p-4">
+          <div className="mb-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Daily request activity
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Request trends over the selected period
+            </p>
+          </div>
 
-                <div className="flex justify-end">
-                  <button onClick={closeModal} className={buttonClass}>
-                    Close
-                  </button>
-                </div>
-              </div>
-            )}
+          {usage.timeline?.length > 0 ? (
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={usage.timeline}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 11 }}
+                    tickFormatter={(value) =>
+                      new Date(value + "T00:00:00").toLocaleDateString(
+                        undefined,
+                        { day: "numeric", month: "short" }
+                      )
+                    }
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 11 }}
+                  />
+                  <Tooltip />
+                  <Area
+                    type="monotone"
+                    dataKey="successful_requests"
+                    name="Successful"
+                    stackId="1"
+                    stroke="#16a34a"
+                    fill="#16a34a"
+                    fillOpacity={0.15}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="client_errors"
+                    name="Client errors"
+                    stackId="1"
+                    stroke="#f59e0b"
+                    fill="#f59e0b"
+                    fillOpacity={0.2}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="server_errors"
+                    name="Server errors"
+                    stackId="1"
+                    stroke="#dc2626"
+                    fill="#dc2626"
+                    fillOpacity={0.15}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="py-12 text-center text-sm text-slate-500">
+              No daily request activity recorded for this period.
+            </p>
+          )}
+        </div>
+
+        {/* Success vs failed breakdown */}
+        <div className="rounded-xl border border-slate-200 p-4">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900">
+            Success vs failed requests
+          </h3>
+          <p className="mb-4 text-xs text-slate-500">
+            Request outcome breakdown
+          </p>
+
+          <div className="h-40 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={[
+                  {
+                    name: "Successful",
+                    requests: Number(usage.successful_requests || 0)
+                  },
+                  {
+                    name: "Failed",
+                    requests: Number(usage.failed_requests || 0)
+                  }
+                ]}
+                layout="vertical"
+                margin={{ left: 10, right: 20 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  horizontal={false}
+                />
+                <XAxis
+                  type="number"
+                  allowDecimals={false}
+                  tick={{ fontSize: 11 }}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={85}
+                  tick={{ fontSize: 11 }}
+                />
+                <Tooltip />
+                <Bar
+                  dataKey="requests"
+                  name="Requests"
+                  fill="#334155"
+                  radius={[0, 5, 5, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Error breakdown */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl bg-amber-50 p-4">
+            <p className="text-xs font-medium text-amber-700">
+              Client errors (4xx)
+            </p>
+            <p className="mt-2 text-xl font-semibold text-amber-900">
+              {usage.client_errors ?? 0}
+            </p>
+          </div>
+          <div className="rounded-xl bg-red-50 p-4">
+            <p className="text-xs font-medium text-red-700">
+              Server errors (5xx)
+            </p>
+            <p className="mt-2 text-xl font-semibold text-red-900">
+              {usage.server_errors ?? 0}
+            </p>
+          </div>
+        </div>
+      </>
+    ) : (
+      <p className="py-12 text-center text-sm text-slate-500">
+        No usage data available.
+      </p>
+    )}
+
+    {error && (
+      <p className="text-sm text-red-600">{error}</p>
+    )}
+
+             <div className="flex justify-end">
+      <button onClick={closeModal} className={buttonClass}>
+        Close
+      </button>
+    </div>
+  </div>
+)}
+
           </div>
         </div>
       )}
