@@ -1,4 +1,4 @@
-
+﻿
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -56,7 +56,7 @@ function formatDate(value) {
 
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "â€”";
 
   return date.toLocaleString(undefined, {
     day: "numeric",
@@ -80,6 +80,31 @@ function getKeyStatus(key) {
   return "Active";
 }
 
+function getActivityStatus(key) {
+  const status = getKeyStatus(key);
+
+  if (status === "Revoked" || status === "Expired") {
+    return status;
+  }
+
+  if (!key.last_used_at) {
+    return "Unused";
+  }
+
+  const lastUsed = new Date(key.last_used_at).getTime();
+
+  if (Number.isNaN(lastUsed)) {
+    return "Unknown";
+  }
+
+  const sevenDays = 7 * 24 * 60 * 60 * 1000;
+
+  return Date.now() - lastUsed <= sevenDays
+    ? "Recently used"
+    : "Inactive";
+}
+
+
 function StatusBadge({ status }) {
   const styles = {
     Active: "bg-emerald-50 text-emerald-700",
@@ -98,6 +123,26 @@ function StatusBadge({ status }) {
   );
 }
 
+function ActivityBadge({ status }) {
+  const styles = {
+    "Recently used": "bg-emerald-50 text-emerald-700",
+    Unused: "bg-slate-100 text-slate-600",
+    Inactive: "bg-amber-50 text-amber-700",
+    Expired: "bg-amber-50 text-amber-700",
+    Revoked: "bg-red-50 text-red-700",
+    Unknown: "bg-slate-100 text-slate-600"
+  };
+
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
+        styles[status] || "bg-slate-100 text-slate-600"
+      }`}
+    >
+      {status}
+    </span>
+  );
+}
 function MetricCard({ label, value, description, icon: Icon }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5">
@@ -149,7 +194,7 @@ export default function ApiKeysPage({
 
   const [usage, setUsage] = useState(null);
   const [usageDays, setUsageDays] = useState(7);
-  const [rateLimitInfo, setRateLimitInfo] = useState(null);
+  const [rateLimits, setRateLimits] = useState({});
 
   const loadDashboard = useCallback(async (credential = apiKey) => {
     if (!credential.trim()) {
@@ -162,14 +207,40 @@ export default function ApiKeysPage({
     setSuccess("");
 
     try {
-      const [keyData, insightData] = await Promise.all([
-        getApiKeys(credential, { status: "all" }),
-        getApiKeyInsights(credential)
-      ]);
+     const [keyData, insightData] = await Promise.all([
+  getApiKeys(credential, { status: "all" }),
+  getApiKeyInsights(credential)
+]);
 
-      setKeys(Array.isArray(keyData) ? keyData : []);
-      setInsights(insightData);
-      setConnected(true);
+const loadedKeys = Array.isArray(keyData) ? keyData : [];
+
+setKeys(loadedKeys);
+setInsights(insightData);
+
+const activeKeys = loadedKeys.filter(
+  (key) => getKeyStatus(key) === "Active"
+);
+
+const rateLimitResults = await Promise.all(
+  activeKeys.map(async (key) => {
+    try {
+      const info = await getApiKeyRateLimit(
+        credential,
+        key.id
+      );
+
+      return [key.id, info];
+    } catch {
+      return [key.id, null];
+    }
+  })
+);
+
+setRateLimits(
+  Object.fromEntries(rateLimitResults)
+);
+
+setConnected(true);
     } catch (err) {
       setConnected(false);
       setError(
@@ -757,10 +828,11 @@ export default function ApiKeysPage({
                                 {key.name}
                               </h3>
                               <StatusBadge status={status} />
+                              <ActivityBadge status={getActivityStatus(key)} />
                             </div>
 
                             <p className="mt-2 break-all font-mono text-sm text-slate-600">
-                              {key.key_prefix}••••••••
+                              {key.key_prefix}â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢
                             </p>
 
                             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
@@ -774,6 +846,40 @@ export default function ApiKeysPage({
                                 Expires: {formatDate(key.expires_at)}
                               </span>
                             </div>
+
+                            {status === "Active" && (
+                              <div className="mt-4 max-w-xl">
+                                {rateLimits[key.id] ? (
+                                  <>
+                                    <div className="mb-2 flex items-center justify-between text-xs">
+                                      <span className="font-medium text-slate-700">Rate limit usage</span>
+                                      <span className="text-slate-500">
+                                        {rateLimits[key.id].requestsUsed} / {rateLimits[key.id].limit} requests ({rateLimits[key.id].usagePercentage}%)
+                                      </span>
+                                    </div>
+                                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                                      <div
+                                        className={`h-full rounded-full transition-all ${
+                                          rateLimits[key.id].usagePercentage >= 100
+                                            ? "bg-red-500"
+                                            : rateLimits[key.id].usagePercentage >= 80
+                                              ? "bg-amber-500"
+                                              : "bg-emerald-500"
+                                        }`}
+                                        style={{ width: `${rateLimits[key.id].usagePercentage}%` }}
+                                      />
+                                    </div>
+                                    <p className="mt-1 text-xs text-slate-500">
+                                      {rateLimits[key.id].requestsRemaining} requests remaining
+                                    </p>
+                                  </>
+                                ) : (
+                                  <p className="text-xs text-slate-400">
+                                    Rate-limit information unavailable
+                                  </p>
+                                )}
+                              </div>
+                            )}
 
                             <div className="mt-3 flex flex-wrap gap-2">
                               {(key.scopes || ["*"]).map((scope) => (
@@ -1027,8 +1133,8 @@ export default function ApiKeysPage({
                   <p className="font-medium">Current usage window</p>
                   {rateLimitInfo ? (
                     <p className="mt-1 text-slate-600">
-                      {rateLimitInfo.requestsUsed} used ·{" "}
-                      {rateLimitInfo.requestsRemaining} remaining ·{" "}
+                      {rateLimitInfo.requestsUsed} used Â·{" "}
+                      {rateLimitInfo.requestsRemaining} remaining Â·{" "}
                       {rateLimitInfo.usagePercentage}% usage
                     </p>
                   ) : (
@@ -1382,3 +1488,6 @@ export default function ApiKeysPage({
     </main>
   );
 }
+
+
+
