@@ -253,6 +253,43 @@ setConnected(true);
     }
   }, [apiKey]);
 
+    const refreshRateLimits = useCallback(async () => {
+    if (!apiKey.trim() || !connected) return;
+
+    const activeKeys = keys.filter(
+      (key) => getKeyStatus(key) === "Active"
+    );
+
+    const results = await Promise.all(
+      activeKeys.map(async (key) => {
+        try {
+          const info = await getApiKeyRateLimit(
+            apiKey,
+            key.id
+          );
+
+          return [key.id, info];
+        } catch {
+          return [key.id, null];
+        }
+      })
+    );
+
+    setRateLimits(Object.fromEntries(results));
+  }, [apiKey, connected, keys]);
+
+  useEffect(() => {
+    if (!connected || !apiKey.trim()) return;
+
+    const intervalId = window.setInterval(() => {
+      refreshRateLimits();
+    }, 30000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [connected, apiKey, refreshRateLimits]);
+ 
   useEffect(() => {
     return () => {
       setApiKey("");
