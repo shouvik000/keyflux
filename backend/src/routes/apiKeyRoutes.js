@@ -3,6 +3,7 @@ import { Router } from "express";
 import { apiKeyAuth } from "../middleware/apiKeyAuth.js";
 import { apiRateLimit } from "../middleware/apiRateLimit.js";
 import usageLogger from "../middleware/usageLogger.js";
+import { logAuditEvent } from "../services/auditLogService.js";
 
 import {
     createApiKey,
@@ -371,6 +372,22 @@ router.post("/", async (req, res, next) => {
             scopes
         });
 
+        await logAuditEvent({
+            projectId: req.apiKey.projectId,
+            actorApiKeyId: req.apiKey.id,
+            targetApiKeyId: result.apiKey.id,
+            eventType: "API_KEY_CREATED",
+            metadata: {
+                name: result.apiKey.name,
+                expiresAt: result.apiKey.expires_at,
+                rateLimitMax: result.apiKey.rate_limit_max,
+                rateLimitWindowMs: result.apiKey.rate_limit_window_ms,
+                scopes: result.apiKey.scopes
+            },
+            ipAddress: req.ip,
+            userAgent: req.get("user-agent") ?? null
+        });
+
         res.status(201).json({
             success: true,
             message:
@@ -552,6 +569,19 @@ router.patch("/:id/rate-limit", async (req, res, next) => {
             });
         }
 
+        await logAuditEvent({
+            projectId: req.apiKey.projectId,
+            actorApiKeyId: req.apiKey.id,
+            targetApiKeyId: apiKey.id,
+            eventType: "API_KEY_RATE_LIMIT_UPDATED",
+            metadata: {
+                rateLimitMax: apiKey.rate_limit_max,
+                rateLimitWindowMs: apiKey.rate_limit_window_ms
+            },
+            ipAddress: req.ip,
+            userAgent: req.get("user-agent") ?? null
+        });
+
         return res.status(200).json({
             success: true,
             message: "API key rate limits updated successfully.",
@@ -647,6 +677,18 @@ router.patch("/:id/scopes", async (req, res, next) => {
             });
         }
 
+        await logAuditEvent({
+            projectId: req.apiKey.projectId,
+            actorApiKeyId: req.apiKey.id,
+            targetApiKeyId: apiKey.id,
+            eventType: "API_KEY_SCOPES_UPDATED",
+            metadata: {
+                scopes: apiKey.scopes
+            },
+            ipAddress: req.ip,
+            userAgent: req.get("user-agent") ?? null
+        });
+
         return res.status(200).json({
             success: true,
             message: "API key scopes updated successfully.",
@@ -688,6 +730,19 @@ router.post("/:id/rotate", async (req, res, next) => {
                 }
             });
         }
+
+        await logAuditEvent({
+            projectId: req.apiKey.projectId,
+            actorApiKeyId: req.apiKey.id,
+            targetApiKeyId: result.revokedApiKey.id,
+            eventType: "API_KEY_ROTATED",
+            metadata: {
+                replacementApiKeyId: result.apiKey.id,
+                name: result.apiKey.name
+            },
+            ipAddress: req.ip,
+            userAgent: req.get("user-agent") ?? null
+        });
 
         return res.status(200).json({
             success: true,
@@ -743,6 +798,16 @@ router.delete("/:id", async (req, res, next) => {
                 }
             });
         }
+
+        await logAuditEvent({
+            projectId: req.apiKey.projectId,
+            actorApiKeyId: req.apiKey.id,
+            targetApiKeyId: revokedKey.id,
+            eventType: "API_KEY_REVOKED",
+            metadata: {},
+            ipAddress: req.ip,
+            userAgent: req.get("user-agent") ?? null
+        });
 
         res.status(200).json({
             success: true,

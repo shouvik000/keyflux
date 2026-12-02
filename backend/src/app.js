@@ -11,6 +11,7 @@ import { apiRateLimit } from "./middleware/apiRateLimit.js";
 import usageLogger from "./middleware/usageLogger.js";
 
 import analyticsRoutes from "./routes/analyticsRoutes.js";
+import auditLogRoutes from "./routes/auditLogRoutes.js";
 import apiKeyRoutes from "./routes/apiKeyRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import projectRoutes from "./routes/projectRoutes.js";
@@ -54,6 +55,9 @@ app.use("/api/v1/keys", apiKeyRoutes);
 
 // API analytics routes
 app.use("/api/v1/analytics", analyticsRoutes);
+
+// API security audit logs
+app.use("/api/v1/audit-logs", auditLogRoutes);
 
 // API alerts management routes
 app.use("/api/v1/alerts", alertRoutes);

@@ -10,6 +10,7 @@ import {
 } from "../services/projectService.js";
 
 import { createApiKey } from "../services/apiKeyService.js";
+import { logAuditEvent } from "../services/auditLogService.js";
 
 const router = Router();
 
@@ -201,6 +202,21 @@ router.post("/:id/keys", async (req, res, next) => {
       scopes
     });
 
+    await logAuditEvent({
+      projectId: project.id,
+      actorUserId: req.user.id,
+      targetApiKeyId: result.apiKey.id,
+      eventType: "API_KEY_CREATED",
+      metadata: {
+        name: result.apiKey.name,
+        expiresAt: result.apiKey.expires_at,
+        rateLimitMax: result.apiKey.rate_limit_max,
+        rateLimitWindowMs: result.apiKey.rate_limit_window_ms,
+        scopes: result.apiKey.scopes
+      },
+      ipAddress: req.ip,
+      userAgent: req.get("user-agent") ?? null
+    });
     return res.status(201).json({
       success: true,
       message:

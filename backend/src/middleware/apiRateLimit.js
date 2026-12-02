@@ -2,6 +2,7 @@
 import redisClient from "../config/redis.js";
 
 import { createRateLimitAlert } from "../services/alertService.js";
+import { logAuditEvent } from "../services/auditLogService.js";
 
 import {
   shouldCreateRateLimitAlert,
@@ -53,6 +54,22 @@ async function recordRateLimitAlert({
       return;
     }
 
+    if (alertType === "RATE_LIMIT_EXCEEDED") {
+      await logAuditEvent({
+        projectId: req.apiKey.projectId,
+        actorApiKeyId: apiKeyId,
+        targetApiKeyId: apiKeyId,
+        eventType: "API_KEY_RATE_LIMIT_EXCEEDED",
+        metadata: {
+          requestCount,
+          rateLimit: keyMaxRequests,
+          windowMs: keyWindowMs,
+          windowNumber
+        },
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent") ?? null
+      });
+    }
     await createRateLimitAlert({
       projectId: req.apiKey.projectId,
       apiKeyId,

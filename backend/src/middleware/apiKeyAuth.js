@@ -1,6 +1,7 @@
 
 import pool from "../config/database.js";
 import { hashApiKey } from "../utils/apiKey.js";
+import { logAuditEvent } from "../services/auditLogService.js";
 
 export async function apiKeyAuth(req, res, next) {
   try {
@@ -50,6 +51,8 @@ export async function apiKeyAuth(req, res, next) {
     if (!key) {
       const statusResult = await pool.query(
         `SELECT
+           id,
+           project_id,
            revoked_at IS NOT NULL AS is_revoked,
            expires_at IS NOT NULL AND expires_at <= NOW() AS is_expired
          FROM api_keys
@@ -71,6 +74,14 @@ export async function apiKeyAuth(req, res, next) {
       }
 
       if (status.is_revoked) {
+        await logAuditEvent({
+          projectId: status.project_id,
+          targetApiKeyId: status.id,
+          eventType: "API_KEY_AUTH_FAILED",
+          metadata: { reason: "revoked" },
+          ipAddress: req.ip,
+          userAgent: req.get("user-agent") ?? null
+        });
         return res.status(401).json({
           success: false,
           error: {
@@ -81,6 +92,14 @@ export async function apiKeyAuth(req, res, next) {
       }
 
       if (status.is_expired) {
+        await logAuditEvent({
+          projectId: status.project_id,
+          targetApiKeyId: status.id,
+          eventType: "API_KEY_AUTH_FAILED",
+          metadata: { reason: "expired" },
+          ipAddress: req.ip,
+          userAgent: req.get("user-agent") ?? null
+        });
         return res.status(401).json({
           success: false,
           error: {
@@ -116,6 +135,18 @@ export async function apiKeyAuth(req, res, next) {
       !key.scopes.includes("*") &&
       !key.scopes.includes(requiredScope)
     ) {
+      await logAuditEvent({
+        projectId: req.apiKey.projectId,
+        actorApiKeyId: req.apiKey.id,
+        targetApiKeyId: req.apiKey.id,
+        eventType: "API_KEY_SCOPE_DENIED",
+        metadata: {
+          method: req.method,
+          path: requestPath
+        },
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent") ?? null
+      });
       return res.status(403).json({
         success: false,
         error: {
