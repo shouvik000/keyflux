@@ -8,6 +8,7 @@ const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
 const AlertsPage = lazy(() => import("./pages/AlertsPage"));
 const WebhooksPage = lazy(() => import("./pages/WebhooksPage"));
 const ApiKeysPage = lazy(() => import("./pages/ApiKeysPage"));
+const AuditLogsPage = lazy(() => import("./pages/AuditLogsPage"));
 
 function PageLoader() {
   return (
@@ -71,7 +72,8 @@ export default function App() {
           "analytics",
           "alerts",
           "webhooks",
-          "apikeys"
+          "apikeys",
+          "auditlogs"
         ];
 
         setActivePage(
@@ -203,6 +205,9 @@ export default function App() {
   function handleOpenApiKeys(project) {
     navigateToProjectPage(project, "apikeys");
   }
+  function handleOpenAuditLogs(project) {
+    navigateToProjectPage(project, "auditlogs");
+  }
 
   function handleBackToProjects() {
     if (
@@ -263,6 +268,13 @@ export default function App() {
           onBack={handleBackToProjects}
           onLogout={handleLogout}
         />
+      ) : activePage === "auditlogs" && activeProject ? (
+        <AuditLogsPage
+          project={activeProject}
+          user={user}
+          onBack={handleBackToProjects}
+          onLogout={handleLogout}
+        />
       ) : (
         <ProjectsPage
           user={user}
@@ -271,11 +283,16 @@ export default function App() {
           onOpenAlerts={handleOpenAlerts}
           onOpenWebhooks={handleOpenWebhooks}
           onOpenApiKeys={handleOpenApiKeys}
+          onOpenAuditLogs={handleOpenAuditLogs}
         />
       )}
     </Suspense>
   );
 }
+
+
+
+
 
 
 

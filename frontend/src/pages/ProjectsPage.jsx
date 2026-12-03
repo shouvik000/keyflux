@@ -13,6 +13,7 @@ import {
   Bell,
   Webhook,
   Settings,
+  ShieldCheck,
   Copy,
   Check
 } from "lucide-react";
@@ -24,7 +25,8 @@ export default function ProjectsPage({
   onOpenAnalytics,
   onOpenAlerts,
   onOpenWebhooks,
-  onOpenApiKeys
+  onOpenApiKeys,
+  onOpenAuditLogs
 }) {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -429,7 +431,14 @@ export default function ProjectsPage({
                       <Settings size={16} />
                      API Keys
                    </button>
-                                      </div>
+                    <button
+                      onClick={() => onOpenAuditLogs(project)}
+                      className="flex items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-900 hover:bg-slate-50"
+                    >
+                      <ShieldCheck size={16} />
+                      Audit Logs
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>
@@ -666,4 +675,7 @@ export default function ProjectsPage({
     </main>
   );
 }
+
+
+
 
