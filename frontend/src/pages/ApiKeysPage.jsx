@@ -1,4 +1,4 @@
-﻿
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -56,7 +56,7 @@ function formatDate(value) {
 
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) return "â€”";
+  if (Number.isNaN(date.getTime())) return "—";
 
   return date.toLocaleString(undefined, {
     day: "numeric",
@@ -195,6 +195,7 @@ export default function ApiKeysPage({
   const [usage, setUsage] = useState(null);
   const [usageDays, setUsageDays] = useState(7);
   const [rateLimits, setRateLimits] = useState({});
+  const [rateLimitInfo, setRateLimitInfo] = useState(null);
 
   const loadDashboard = useCallback(async (credential = apiKey) => {
     if (!credential.trim()) {
@@ -869,7 +870,7 @@ setConnected(true);
                             </div>
 
                             <p className="mt-2 break-all font-mono text-sm text-slate-600">
-                              {key.key_prefix}â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢
+                              {key.key_prefix}••••••••
                             </p>
 
                             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
@@ -1170,8 +1171,8 @@ setConnected(true);
                   <p className="font-medium">Current usage window</p>
                   {rateLimitInfo ? (
                     <p className="mt-1 text-slate-600">
-                      {rateLimitInfo.requestsUsed} used Â·{" "}
-                      {rateLimitInfo.requestsRemaining} remaining Â·{" "}
+                      {rateLimitInfo.requestsUsed} used ·{" "}
+                      {rateLimitInfo.requestsRemaining} remaining ·{" "}
                       {rateLimitInfo.usagePercentage}% usage
                     </p>
                   ) : (
