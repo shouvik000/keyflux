@@ -80,6 +80,9 @@ describe("Webhook Delivery Queue Service", () => {
 
         return deliveryResult.rows[0].id;
     }
+    async function claimTestDeliveries(workerId, batchSize = 10) {
+    return claimWebhookDeliveries(workerId, batchSize, projectId);
+}
 
     before(async () => {
         const registerResponse = await request(app)
@@ -123,7 +126,7 @@ describe("Webhook Delivery Queue Service", () => {
     it("should claim pending deliveries and increment attempts", async () => {
         const deliveryId = await createDelivery();
 
-        const deliveries = await claimWebhookDeliveries(
+        const deliveries = await claimTestDeliveries(
             "queue-test-worker-1",
             10
         );
@@ -154,7 +157,7 @@ describe("Webhook Delivery Queue Service", () => {
     it("should prevent another worker from claiming an active lease", async () => {
         const deliveryId = await createDelivery();
 
-        const firstWorker = await claimWebhookDeliveries(
+        const firstWorker = await claimTestDeliveries(
             "queue-owner-1",
             10
         );
@@ -165,7 +168,7 @@ describe("Webhook Delivery Queue Service", () => {
             )
         );
 
-        const secondWorker = await claimWebhookDeliveries(
+        const secondWorker = await claimTestDeliveries(
             "queue-owner-2",
             10
         );
@@ -181,7 +184,7 @@ describe("Webhook Delivery Queue Service", () => {
     it("should reclaim deliveries with expired leases", async () => {
         const deliveryId = await createDelivery();
 
-        await claimWebhookDeliveries("expired-worker", 10);
+        await claimTestDeliveries("expired-worker", 10);
 
         await pool.query(
             `
@@ -192,7 +195,7 @@ describe("Webhook Delivery Queue Service", () => {
             [deliveryId]
         );
 
-        const deliveries = await claimWebhookDeliveries(
+        const deliveries = await claimTestDeliveries(
             "recovery-worker",
             10
         );
@@ -219,7 +222,7 @@ describe("Webhook Delivery Queue Service", () => {
     it("should mark successful deliveries and release their leases", async () => {
         const deliveryId = await createDelivery();
 
-        await claimWebhookDeliveries("success-worker", 10);
+        await claimTestDeliveries("success-worker", 10);
 
         const updated = await markWebhookDeliverySuccess({
             deliveryId,
@@ -260,7 +263,7 @@ describe("Webhook Delivery Queue Service", () => {
     it("should schedule exponential retries after failures", async () => {
         const deliveryId = await createDelivery();
 
-        await claimWebhookDeliveries("retry-worker", 10);
+        await claimTestDeliveries("retry-worker", 10);
 
         const firstFailure = await markWebhookDeliveryFailed({
             deliveryId,
@@ -297,7 +300,7 @@ describe("Webhook Delivery Queue Service", () => {
             [deliveryId]
         );
 
-        await claimWebhookDeliveries("retry-worker", 10);
+        await claimTestDeliveries("retry-worker", 10);
 
         const secondFailure = await markWebhookDeliveryFailed({
             deliveryId,
@@ -327,7 +330,7 @@ describe("Webhook Delivery Queue Service", () => {
     it("should not allow a different worker to update a claimed delivery", async () => {
         const deliveryId = await createDelivery();
 
-        await claimWebhookDeliveries("actual-owner", 10);
+        await claimTestDeliveries("actual-owner", 10);
 
         const updated = await markWebhookDeliverySuccess({
             deliveryId,

@@ -12,7 +12,11 @@ const LOCK_TIMEOUT_SECONDS = 60;
  *
  * Expired locks are reclaimed if a worker crashes.
  */
-export async function claimWebhookDeliveries(workerId, batchSize = 10) {
+export async function claimWebhookDeliveries(
+    workerId,
+    batchSize = 10,
+    projectId = null
+) {
     if (!workerId || typeof workerId !== "string") {
         throw new Error("A valid worker ID is required.");
     }
@@ -32,7 +36,16 @@ export async function claimWebhookDeliveries(workerId, batchSize = 10) {
                 SELECT id
                 FROM webhook_deliveries
                 WHERE status IN ('PENDING', 'FAILED')
-                    AND attempts < $1
+                AND attempts < $1
+                AND (
+                $4::bigint IS NULL
+                OR EXISTS (
+                SELECT 1
+                FROM webhooks AS webhook
+                WHERE webhook.id = webhook_deliveries.webhook_id
+                AND webhook.project_id = $4
+                )
+                )
                     AND (
                         next_retry_at IS NULL
                         OR next_retry_at <= NOW()
@@ -48,14 +61,14 @@ export async function claimWebhookDeliveries(workerId, batchSize = 10) {
             UPDATE webhook_deliveries AS delivery
             SET
                 locked_at = NOW(),
-                locked_by = $4,
+                locked_by = $5,
                 attempts = delivery.attempts + 1,
                 updated_at = NOW()
             FROM available_deliveries
             WHERE delivery.id = available_deliveries.id
             RETURNING delivery.*
             `,
-            [MAX_ATTEMPTS, LOCK_TIMEOUT_SECONDS, batchSize, workerId]
+            [MAX_ATTEMPTS, LOCK_TIMEOUT_SECONDS, batchSize, projectId, workerId]
         );
 
         if (result.rows.length === 0) {
