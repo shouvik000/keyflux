@@ -1,11 +1,13 @@
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
 import request from "supertest";
 
 import app from "../src/app.js";
+app.set("trust proxy", "loopback");
 import pool from "../src/config/database.js";
+import redisClient, { connectRedis } from "../src/config/redis.js";
 
 import {
     claimWebhookDeliveries,
@@ -14,6 +16,7 @@ import {
 } from "../src/services/webhookDeliveryService.js";
 
 describe("Webhook Delivery Queue Service", () => {
+    const testIp = Array.from(randomBytes(4), byte => byte).join(".");
     const email = `webhook-queue-${randomUUID()}@example.com`;
     const password = "KeyFlux_Webhook_Queue_Test_2026!";
 
@@ -85,8 +88,10 @@ describe("Webhook Delivery Queue Service", () => {
 }
 
     before(async () => {
+        await connectRedis();
         const registerResponse = await request(app)
             .post("/api/v1/auth/register")
+            .set("X-Forwarded-For", testIp)
             .send({
                 name: "Webhook Queue Test User",
                 email,
@@ -97,6 +102,7 @@ describe("Webhook Delivery Queue Service", () => {
 
         const loginResponse = await request(app)
             .post("/api/v1/auth/login")
+            .set("X-Forwarded-For", testIp)
             .send({ email, password });
 
         assert.equal(loginResponse.status, 200);
@@ -117,6 +123,7 @@ describe("Webhook Delivery Queue Service", () => {
     });
 
     after(async () => {
+        if (redisClient.isOpen) await redisClient.quit();
         await pool.query(
             "DELETE FROM users WHERE email = $1",
             [email]

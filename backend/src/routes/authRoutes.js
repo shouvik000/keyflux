@@ -1,5 +1,9 @@
 
 import { userAuth } from "../middleware/userAuth.js";
+import {
+  loginRateLimit,
+  registrationRateLimit
+} from "../middleware/authRateLimit.js";
 import { getUserById } from "../services/authService.js";
 import { Router } from "express";
 import {
@@ -46,7 +50,7 @@ const router = Router();
  *       409:
  *         description: Email already exists.
  */
-router.post("/register", async (req, res, next) => {
+router.post("/register", registrationRateLimit, async (req, res, next) => {
   try {
     const { name, email, password } = req.body ?? {};
 
@@ -119,7 +123,7 @@ router.post("/register", async (req, res, next) => {
  *       401:
  *         description: Invalid credentials.
  */
-router.post("/login", async (req, res, next) => {
+router.post("/login", loginRateLimit, async (req, res, next) => {
   try {
     const { email, password } = req.body ?? {};
 

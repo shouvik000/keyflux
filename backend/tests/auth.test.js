@@ -1,10 +1,16 @@
-﻿import { describe, it, before, after } from "node:test";
+
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
 import request from "supertest";
 
 import app from "../src/app.js";
 import pool from "../src/config/database.js";
+import redisClient, { connectRedis } from "../src/config/redis.js";
+
+app.set("trust proxy", "loopback");
+
+const testIp = Array.from(randomBytes(4), byte => byte).join(".");
 
 describe("Authentication API Tests", () => {
     const email = `auth-test-${randomUUID()}@keyflux.test`;
@@ -17,8 +23,11 @@ describe("Authentication API Tests", () => {
     let user;
 
     before(async () => {
+        await connectRedis();
+
         registrationResponse = await request(app)
             .post("/api/v1/auth/register")
+            .set("X-Forwarded-For", testIp)
             .send({ name, email, password });
 
         assert.equal(
@@ -31,6 +40,7 @@ describe("Authentication API Tests", () => {
 
         loginResponse = await request(app)
             .post("/api/v1/auth/login")
+            .set("X-Forwarded-For", testIp)
             .send({ email, password });
 
         assert.equal(
@@ -43,12 +53,18 @@ describe("Authentication API Tests", () => {
     });
 
     after(async () => {
-        await pool.query(
-            "DELETE FROM users WHERE email = $1",
-            [email]
-        );
+        try {
+            await pool.query(
+                "DELETE FROM users WHERE email = $1",
+                [email]
+            );
 
-        console.log("Temporary authentication test user cleaned up.");
+            console.log("Temporary authentication test user cleaned up.");
+        } finally {
+            if (redisClient.isOpen) {
+                await redisClient.quit();
+            }
+        }
     });
 
     it("should register a new user successfully", () => {
@@ -68,10 +84,12 @@ describe("Authentication API Tests", () => {
     it("should reject duplicate email registration", async () => {
         const response = await request(app)
             .post("/api/v1/auth/register")
+            .set("X-Forwarded-For", testIp)
             .send({ name, email, password });
 
         assert.equal(response.status, 409);
         assert.equal(response.body.success, false);
+
         assert.equal(
             response.body.error.code,
             "EMAIL_ALREADY_EXISTS"
@@ -93,6 +111,7 @@ describe("Authentication API Tests", () => {
     it("should reject an incorrect password", async () => {
         const response = await request(app)
             .post("/api/v1/auth/login")
+            .set("X-Forwarded-For", testIp)
             .send({
                 email,
                 password: "Wrong_Password_2026!"
@@ -100,6 +119,7 @@ describe("Authentication API Tests", () => {
 
         assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
+
         assert.equal(
             response.body.error.code,
             "INVALID_CREDENTIALS"
@@ -114,6 +134,7 @@ describe("Authentication API Tests", () => {
 
         assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
+
         assert.equal(
             response.body.error.code,
             "AUTH_TOKEN_MISSING"
@@ -129,6 +150,7 @@ describe("Authentication API Tests", () => {
 
         assert.equal(response.status, 401);
         assert.equal(response.body.success, false);
+
         assert.equal(
             response.body.error.code,
             "AUTH_TOKEN_INVALID"

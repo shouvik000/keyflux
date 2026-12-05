@@ -6,11 +6,16 @@ import request from "supertest";
 
 import app from "../src/app.js";
 import pool from "../src/config/database.js";
+import redisClient, { connectRedis } from "../src/config/redis.js";
 
+app.set("trust proxy", "loopback");
+const testIp = Array.from(randomBytes(4), byte => byte).join(".");
+await connectRedis();
 const authUrl = "/api/v1/auth";
 const projectsUrl = "/api/v1/projects";
 
 after(async () => {
+  if (redisClient.isOpen) await redisClient.quit();
   await pool.end();
 });
 
@@ -36,12 +41,14 @@ test("users cannot access another user's project", async () => {
     // Register both users.
     const register1 = await request(app)
       .post(`${authUrl}/register`)
+      .set("X-Forwarded-For", testIp)
       .send(user1);
 
     assert.equal(register1.status, 201, "User 1 registration should succeed");
 
     const register2 = await request(app)
       .post(`${authUrl}/register`)
+      .set("X-Forwarded-For", testIp)
       .send(user2);
 
     assert.equal(register2.status, 201, "User 2 registration should succeed");
@@ -49,6 +56,7 @@ test("users cannot access another user's project", async () => {
     // Log in as both users.
     const login1 = await request(app)
       .post(`${authUrl}/login`)
+      .set("X-Forwarded-For", testIp)
       .send({ email: user1.email, password });
 
     assert.equal(login1.status, 200, "User 1 login should succeed");
@@ -56,6 +64,7 @@ test("users cannot access another user's project", async () => {
 
     const login2 = await request(app)
       .post(`${authUrl}/login`)
+      .set("X-Forwarded-For", testIp)
       .send({ email: user2.email, password });
 
     assert.equal(login2.status, 200, "User 2 login should succeed");

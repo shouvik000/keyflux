@@ -5,11 +5,16 @@ import request from "supertest";
 
 import app from "../src/app.js";
 import pool from "../src/config/database.js";
+import redisClient, { connectRedis } from "../src/config/redis.js";
 
+app.set("trust proxy", "loopback");
+const testIp = Array.from(randomBytes(4), byte => byte).join(".");
+await connectRedis();
 const authUrl = "/api/v1/auth";
 const projectsUrl = "/api/v1/projects";
 
 after(async () => {
+  if (redisClient.isOpen) await redisClient.quit();
   await pool.end();
 });
 
@@ -28,12 +33,14 @@ test("project owner can create an API key using JWT authentication", async () =>
   try {
     const registration = await request(app)
       .post(`${authUrl}/register`)
+      .set("X-Forwarded-For", testIp)
       .send(user);
 
     assert.equal(registration.status, 201);
 
     const login = await request(app)
       .post(`${authUrl}/login`)
+      .set("X-Forwarded-For", testIp)
       .send({ email: user.email, password });
 
     assert.equal(login.status, 200);
@@ -131,24 +138,28 @@ test("users cannot create API keys for another user's project", async () => {
   try {
     const register1 = await request(app)
       .post(`${authUrl}/register`)
+      .set("X-Forwarded-For", testIp)
       .send(user1);
 
     assert.equal(register1.status, 201);
 
     const register2 = await request(app)
       .post(`${authUrl}/register`)
+      .set("X-Forwarded-For", testIp)
       .send(user2);
 
     assert.equal(register2.status, 201);
 
     const login1 = await request(app)
       .post(`${authUrl}/login`)
+      .set("X-Forwarded-For", testIp)
       .send({ email: user1.email, password });
 
     assert.equal(login1.status, 200);
 
     const login2 = await request(app)
       .post(`${authUrl}/login`)
+      .set("X-Forwarded-For", testIp)
       .send({ email: user2.email, password });
 
     assert.equal(login2.status, 200);
@@ -209,12 +220,14 @@ test("initial API key creation rejects invalid input", async () => {
   try {
     const registration = await request(app)
       .post(`${authUrl}/register`)
+      .set("X-Forwarded-For", testIp)
       .send(user);
 
     assert.equal(registration.status, 201);
 
     const login = await request(app)
       .post(`${authUrl}/login`)
+      .set("X-Forwarded-For", testIp)
       .send({ email: user.email, password });
 
     assert.equal(login.status, 200);

@@ -125,7 +125,7 @@ export async function loginUser({ email, password }) {
   // Use a real dummy bcrypt hash for unknown email addresses.
   // This hash is generated from a fixed, non-user password.
   const dummyHash =
-    "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6H6W4Q9Q3Q8YqQ7K5JQ5JQ5JQ5JQK";
+    "$2b$12$9M/sqISS3ZvuI9gZLVCebeMkKXQKISJu2OvRwoJ7yOa0yfip.DUvG";
 
   const hashToCompare = user?.password_hash ?? dummyHash;
 

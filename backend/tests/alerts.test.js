@@ -1,10 +1,11 @@
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
 import request from "supertest";
 
 import app from "../src/app.js";
+app.set("trust proxy", "loopback");
 import pool from "../src/config/database.js";
 import { createApiKey } from "../src/services/apiKeyService.js";
 import { createWebhook } from "../src/services/webhookService.js";
@@ -12,6 +13,7 @@ import redisClient, { connectRedis } from "../src/config/redis.js";
 
 describe("API Usage Alerts", () => {
     const email = `alert-test-${randomUUID()}@example.com`;
+    const testIp = Array.from(randomBytes(4), byte => byte).join(".");
     const password = "KeyFlux_Alert_Test_2026!";
 
     const rateLimitMax = 5;
@@ -29,6 +31,7 @@ describe("API Usage Alerts", () => {
 
         const registerResponse = await request(app)
             .post("/api/v1/auth/register")
+            .set("X-Forwarded-For", testIp)
             .send({
                 name: "Alert Test User",
                 email,
@@ -39,6 +42,7 @@ describe("API Usage Alerts", () => {
 
         const loginResponse = await request(app)
             .post("/api/v1/auth/login")
+            .set("X-Forwarded-For", testIp)
             .send({ email, password });
 
         assert.equal(loginResponse.status, 200);

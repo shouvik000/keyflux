@@ -6,11 +6,16 @@ import request from "supertest";
 
 import app from "../src/app.js";
 import pool from "../src/config/database.js";
+import redisClient, { connectRedis } from "../src/config/redis.js";
 
+app.set("trust proxy", "loopback");
+const testIp = Array.from(randomBytes(4), byte => byte).join(".");
+await connectRedis();
 const projectsUrl = "/api/v1/projects";
 const authUrl = "/api/v1/auth";
 
 after(async () => {
+  if (redisClient.isOpen) await redisClient.quit();
   await pool.end();
 });
 
@@ -30,6 +35,7 @@ test("project CRUD works for an authenticated owner", async () => {
     // Register a dedicated test user.
     const registration = await request(app)
       .post(`${authUrl}/register`)
+      .set("X-Forwarded-For", testIp)
       .send(user);
 
     assert.equal(registration.status, 201);
@@ -37,6 +43,7 @@ test("project CRUD works for an authenticated owner", async () => {
     // Log in and obtain a JWT.
     const login = await request(app)
       .post(`${authUrl}/login`)
+      .set("X-Forwarded-For", testIp)
       .send({ email: user.email, password });
 
     assert.equal(login.status, 200);
