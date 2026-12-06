@@ -1,6 +1,7 @@
 
 import "../config/env.js";
 import pool from "../config/database.js";
+import logger from "../config/logger.js";
 import { readFile, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +32,10 @@ async function runMigrations() {
       );
 
       if (existing.rowCount > 0) {
-        console.log(`Migration already applied: ${migrationName}`);
+        logger.info(
+          { migrationName },
+          "Migration already applied"
+        );
         continue;
       }
 
@@ -50,14 +54,17 @@ async function runMigrations() {
 
         await client.query("COMMIT");
 
-        console.log(`Migration applied successfully: ${migrationName}`);
+        logger.info(
+          { migrationName },
+          "Migration applied successfully"
+        );
       } catch (error) {
         await client.query("ROLLBACK");
         throw error;
       }
     }
 
-    console.log("Database migrations completed.");
+    logger.info("Database migrations completed");
   } finally {
     client.release();
   }
@@ -65,7 +72,10 @@ async function runMigrations() {
 
 runMigrations()
   .catch((error) => {
-    console.error("Database migration failed:", error.message);
+    logger.fatal(
+      { err: error },
+      "Database migration failed"
+    );
     process.exitCode = 1;
   })
   .finally(async () => {

@@ -1,5 +1,6 @@
 
 import { logApiUsage } from "../services/usageLogService.js";
+import logger from "../config/logger.js";
 
 export default function usageLogger(req, res, next) {
   const startTime = process.hrtime.bigint();
@@ -24,7 +25,15 @@ export default function usageLogger(req, res, next) {
       responseTimeMs
     }).catch((error) => {
       // Logging failures must not affect an already-sent API response.
-      console.error("Failed to log API usage:", error.message);
+      logger.error(
+        {
+          err: error,
+          apiKeyId: req.apiKey.id,
+          method: req.method,
+          path: req.path
+        },
+        "Failed to log API usage"
+      );
     });
   });
 

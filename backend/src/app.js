@@ -20,7 +20,9 @@ import swaggerUi from "swagger-ui-express";
 import swaggerSpec from "./config/swagger.js";
 import alertRoutes from "./routes/alertRoutes.js";
 import webhookRoutes from "./routes/webhookRoutes.js";
-
+import notFound from "./middleware/notFound.js";
+import errorHandler from "./middleware/errorHandler.js";
+import logger from "./config/logger.js";
 const app = express();
 
 app.disable("x-powered-by");
@@ -204,7 +206,7 @@ app.get("/api/health/integrations", async (req, res) => {
     results.postgres = "connected";
   } catch (error) {
     results.postgres = "disconnected";
-    console.error("PostgreSQL health check failed:", error.message);
+    logger.error({ err: error }, "PostgreSQL health check failed");
   }
 
   try {
@@ -216,7 +218,7 @@ app.get("/api/health/integrations", async (req, res) => {
     }
   } catch (error) {
     results.redis = "disconnected";
-    console.error("Redis health check failed:", error.message);
+    logger.error({ err: error }, "Redis health check failed");
   }
 
   const healthy =
@@ -300,5 +302,11 @@ app.get(
     });
   }
 );
+
+// Handle unknown routes.
+app.use(notFound);
+
+// Handle errors passed through next(error).
+app.use(errorHandler);
 
 export default app;

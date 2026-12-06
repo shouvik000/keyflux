@@ -4,6 +4,7 @@ import "../config/env.js";
 import { randomUUID } from "node:crypto";
 
 import pool from "../config/database.js";
+import logger from "../config/logger.js";
 
 import {
     claimWebhookDeliveries,
@@ -74,8 +75,12 @@ async function processDelivery(delivery) {
         if (!isActive) {
             await markWebhookDeliveryInactive(deliveryId);
 
-            console.log(
-                `[${WORKER_ID}] Delivery ${deliveryId} skipped: webhook inactive.`
+            logger.info(
+                {
+                    workerId: WORKER_ID,
+                    deliveryId
+                },
+                "Webhook delivery skipped because webhook is inactive"
             );
 
             return;
@@ -123,8 +128,13 @@ async function processDelivery(delivery) {
             });
 
             if (updated) {
-                console.log(
-                    `[${WORKER_ID}] Delivery ${deliveryId} succeeded (${response.statusCode}).`
+                logger.info(
+                    {
+                        workerId: WORKER_ID,
+                        deliveryId,
+                        statusCode: response.statusCode
+                    },
+                    "Webhook delivery succeeded"
                 );
             }
 
@@ -139,8 +149,15 @@ async function processDelivery(delivery) {
         });
 
         if (failed) {
-            console.error(
-                `[${WORKER_ID}] Delivery ${deliveryId} failed (${response.statusCode}). Attempt ${failed.attempts}/5.`
+            logger.warn(
+                {
+                    workerId: WORKER_ID,
+                    deliveryId,
+                    statusCode: response.statusCode,
+                    attempts: failed.attempts,
+                    maxAttempts: 5
+                },
+                "Webhook delivery failed"
             );
         }
     } catch (error) {
@@ -152,8 +169,15 @@ async function processDelivery(delivery) {
         });
 
         if (failed) {
-            console.error(
-                `[${WORKER_ID}] Delivery ${deliveryId} failed. Attempt ${failed.attempts}/5: ${error.message}`
+            logger.error(
+                {
+                    err: error,
+                    workerId: WORKER_ID,
+                    deliveryId,
+                    attempts: failed.attempts,
+                    maxAttempts: 5
+                },
+                "Webhook delivery processing failed"
             );
         }
     }
@@ -174,11 +198,19 @@ async function processBatch() {
 
     return deliveries.length;
 }
+
 /**
  * Main polling loop.
  */
 async function startWorker() {
-    console.log(`[${WORKER_ID}] Webhook delivery worker started.`);
+    logger.info(
+        {
+            workerId: WORKER_ID,
+            batchSize: BATCH_SIZE,
+            pollIntervalMs: POLL_INTERVAL_MS
+        },
+        "Webhook delivery worker started"
+    );
 
     while (!isShuttingDown) {
         try {
@@ -188,15 +220,22 @@ async function startWorker() {
                 await sleep(POLL_INTERVAL_MS);
             }
         } catch (error) {
-            console.error(
-                `[${WORKER_ID}] Worker error: ${error.message}`
+            logger.error(
+                {
+                    err: error,
+                    workerId: WORKER_ID
+                },
+                "Webhook delivery worker encountered an error"
             );
 
             await sleep(POLL_INTERVAL_MS);
         }
     }
 
-    console.log(`[${WORKER_ID}] Worker shutting down.`);
+    logger.info(
+        { workerId: WORKER_ID },
+        "Webhook delivery worker shutting down"
+    );
 
     await pool.end();
 }
@@ -206,7 +245,13 @@ function shutdown(signal) {
         return;
     }
 
-    console.log(`[${WORKER_ID}] Received ${signal}.`);
+    logger.info(
+        {
+            workerId: WORKER_ID,
+            signal
+        },
+        "Webhook worker received shutdown signal"
+    );
 
     isShuttingDown = true;
 }
@@ -215,7 +260,13 @@ process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 startWorker().catch(async (error) => {
-    console.error(`[${WORKER_ID}] Fatal error:`, error.message);
+    logger.fatal(
+        {
+            err: error,
+            workerId: WORKER_ID
+        },
+        "Webhook worker encountered a fatal error"
+    );
 
     await pool.end();
 

@@ -1,5 +1,6 @@
 
 import redisClient from "../config/redis.js";
+import logger from "../config/logger.js";
 
 import { createRateLimitAlert } from "../services/alertService.js";
 import { logAuditEvent } from "../services/auditLogService.js";
@@ -70,6 +71,7 @@ async function recordRateLimitAlert({
         userAgent: req.get("user-agent") ?? null
       });
     }
+
     await createRateLimitAlert({
       projectId: req.apiKey.projectId,
       apiKeyId,
@@ -83,14 +85,17 @@ async function recordRateLimitAlert({
       try {
         await releaseRateLimitAlertReservation(reservation);
       } catch (releaseError) {
-        console.error(
-          "Failed to release alert reservation:",
-          releaseError.message
+        logger.error(
+          { err: releaseError, apiKeyId },
+          "Failed to release alert reservation"
         );
       }
     }
 
-    console.error("Failed to record rate-limit alert:", error.message);
+    logger.error(
+      { err: error, apiKeyId },
+      "Failed to record rate-limit alert"
+    );
   }
 }
 
@@ -216,7 +221,15 @@ export function createApiRateLimit({
 
       return next();
     } catch (error) {
-      console.error("API rate limiting failed:", error.message);
+      logger.error(
+        {
+          err: error,
+          apiKeyId: req.apiKey?.id,
+          method: req.method,
+          path: req.originalUrl
+        },
+        "API rate limiting failed"
+      );
 
       return res.status(503).json({
         success: false,

@@ -1,5 +1,6 @@
 
 import pool from "../config/database.js";
+import logger from "../config/logger.js";
 
 const ALLOWED_ALERT_TYPES = [
   "RATE_LIMIT_WARNING",
@@ -119,9 +120,9 @@ export async function createRateLimitAlert({
     try {
       await client.query("ROLLBACK");
     } catch (rollbackError) {
-      console.error(
-        "Failed to roll back alert transaction:",
-        rollbackError.message
+      logger.error(
+        { err: rollbackError },
+        "Failed to roll back alert transaction"
       );
     }
 

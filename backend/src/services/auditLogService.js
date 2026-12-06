@@ -1,4 +1,6 @@
+
 import pool from "../config/database.js";
+import logger from "../config/logger.js";
 
 export async function logAuditEvent({
   projectId,
@@ -47,6 +49,13 @@ export async function logAuditEvent({
       ]
     );
   } catch (error) {
-    console.error("Failed to write API audit event:", error.message);
+    logger.error(
+      {
+        err: error,
+        projectId,
+        eventType
+      },
+      "Failed to write API audit event"
+    );
   }
 }

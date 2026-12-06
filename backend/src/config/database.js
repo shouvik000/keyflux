@@ -1,6 +1,7 @@
 
 import "./env.js";
 import pg from "pg";
+import logger from "./logger.js";
 
 const { Pool } = pg;
 
@@ -12,7 +13,7 @@ const pool = new Pool({
 });
 
 pool.on("error", (error) => {
-  console.error("Unexpected PostgreSQL pool error:", error.message);
+  logger.error({ err: error }, "Unexpected PostgreSQL pool error");
 });
 
 export default pool;

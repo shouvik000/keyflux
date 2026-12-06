@@ -2,6 +2,7 @@
 import pool from "../config/database.js";
 import { hashApiKey } from "../utils/apiKey.js";
 import { logAuditEvent } from "../services/auditLogService.js";
+import logger from "../config/logger.js";
 
 export async function apiKeyAuth(req, res, next) {
   try {
@@ -157,8 +158,17 @@ export async function apiKeyAuth(req, res, next) {
     }
 
     return next();
-  } catch (error) {
-    console.error("API key authentication failed:", error);
+  }   catch (error) {
+    logger.error(
+      {
+        err: error,
+        method: req.method,
+        path: req.path
+      },
+      "API key authentication failed"
+    );
+
+
 
     return res.status(500).json({
       success: false,

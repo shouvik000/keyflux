@@ -1,6 +1,7 @@
 
 import { createHash } from "node:crypto";
 import redisClient from "../config/redis.js";
+import logger from "../config/logger.js";
 
 const RATE_LIMIT_SCRIPT = `
   local count = redis.call("INCR", KEYS[1])
@@ -104,9 +105,13 @@ export function createAuthRateLimit({
 
       return next();
     } catch (error) {
-      console.error(
-        "Authentication rate limiting failed:",
-        error.message
+      logger.error(
+        {
+          err: error,
+          method: req.method,
+          path: req.path
+        },
+        "Authentication rate limiting failed"
       );
 
       return res.status(503).json({
@@ -131,6 +136,3 @@ export const registrationRateLimit = createAuthRateLimit({
   windowMs: 60 * 60 * 1000,
   keyPrefix: "registration"
 });
-
-
-
