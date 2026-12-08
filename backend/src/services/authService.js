@@ -2,6 +2,7 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import pool from "../config/database.js";
+import ValidationError from "../utils/ValidationError.js";
 
 const BCRYPT_ROUNDS = 12;
 const TOKEN_EXPIRY = "1h";
@@ -11,7 +12,7 @@ const JWT_AUDIENCE = "keyflux-client";
 // Validate and normalize an email address.
 function validateEmail(email) {
   if (typeof email !== "string") {
-    throw new TypeError("A valid email address is required.");
+    throw new ValidationError("A valid email address is required.");
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -20,7 +21,7 @@ function validateEmail(email) {
     normalizedEmail.length > 255 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
   ) {
-    throw new TypeError("A valid email address is required.");
+    throw new ValidationError("A valid email address is required.");
   }
 
   return normalizedEmail;
@@ -29,13 +30,13 @@ function validateEmail(email) {
 // Validate a user's display name.
 function validateName(name) {
   if (typeof name !== "string" || !name.trim()) {
-    throw new TypeError("Name is required.");
+    throw new ValidationError("Name is required.");
   }
 
   const normalizedName = name.trim();
 
   if (normalizedName.length > 100) {
-    throw new TypeError("Name cannot exceed 100 characters.");
+    throw new ValidationError("Name cannot exceed 100 characters.");
   }
 
   return normalizedName;
@@ -48,7 +49,7 @@ function validatePassword(password) {
     Buffer.byteLength(password, "utf8") < 12 ||
     Buffer.byteLength(password, "utf8") > 72
   ) {
-    throw new TypeError(
+    throw new ValidationError(
       "Password must be between 12 and 72 bytes."
     );
   }
@@ -110,7 +111,11 @@ export async function loginUser({ email, password }) {
   const validEmail = validateEmail(email);
 
   if (typeof password !== "string" || password.length === 0) {
-    throw new TypeError("Email and password are required.");
+    throw new ValidationError("Email and password are required.");
+  }
+
+  if (Buffer.byteLength(password, "utf8") > 72) {
+    throw new ValidationError("Password cannot exceed 72 bytes.");
   }
 
   const result = await pool.query(

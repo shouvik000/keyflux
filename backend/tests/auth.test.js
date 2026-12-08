@@ -1,4 +1,4 @@
-
+﻿
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
@@ -11,6 +11,9 @@ import redisClient, { connectRedis } from "../src/config/redis.js";
 app.set("trust proxy", "loopback");
 
 const testIp = Array.from(randomBytes(4), byte => byte).join(".");
+
+const createTestIp = () =>
+  Array.from(randomBytes(4), byte => byte).join(".");
 
 describe("Authentication API Tests", () => {
     const email = `auth-test-${randomUUID()}@keyflux.test`;
@@ -176,5 +179,69 @@ describe("Authentication API Tests", () => {
         );
 
         console.log("Authenticated user profile: PASS");
+    });
+
+    // Input validation tests
+
+    it("should reject registration with missing fields", async () => {
+        const response = await request(app)
+            .post("/api/v1/auth/register")
+            .set("X-Forwarded-For", createTestIp())
+            .send({});
+
+        assert.equal(response.status, 400);
+        assert.equal(response.body.success, false);
+        assert.equal(response.body.error.code, "INVALID_INPUT");
+    });
+
+    it("should reject registration with an invalid email", async () => {
+        const response = await request(app)
+            .post("/api/v1/auth/register")
+            .set("X-Forwarded-For", createTestIp())
+            .send({
+                name: "Test User",
+                email: "invalid-email",
+                password: "KeyFlux_Test_Password_2026!"
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(response.body.error.code, "INVALID_INPUT");
+    });
+
+    it("should reject registration passwords exceeding 72 bytes", async () => {
+        const response = await request(app)
+            .post("/api/v1/auth/register")
+            .set("X-Forwarded-For", createTestIp())
+            .send({
+                name: "Test User",
+                email: `long-password-${randomUUID()}@keyflux.test`,
+                password: "A".repeat(73)
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(response.body.error.code, "INVALID_INPUT");
+    });
+
+    it("should reject login without a password", async () => {
+        const response = await request(app)
+            .post("/api/v1/auth/login")
+            .set("X-Forwarded-For", createTestIp())
+            .send({ email });
+
+        assert.equal(response.status, 400);
+        assert.equal(response.body.error.code, "INVALID_INPUT");
+    });
+
+    it("should reject login passwords exceeding 72 bytes", async () => {
+        const response = await request(app)
+            .post("/api/v1/auth/login")
+            .set("X-Forwarded-For", createTestIp())
+            .send({
+                email,
+                password: "A".repeat(73)
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(response.body.error.code, "INVALID_INPUT");
     });
 });

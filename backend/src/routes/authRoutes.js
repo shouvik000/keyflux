@@ -4,9 +4,10 @@ import {
   loginRateLimit,
   registrationRateLimit
 } from "../middleware/authRateLimit.js";
-import { getUserById } from "../services/authService.js";
 import { Router } from "express";
+import ValidationError from "../utils/ValidationError.js";
 import {
+  getUserById,
   registerUser,
   loginUser
 } from "../services/authService.js";
@@ -66,7 +67,7 @@ router.post("/register", registrationRateLimit, async (req, res, next) => {
       data: { user }
     });
   } catch (error) {
-    if (error instanceof TypeError) {
+    if (error instanceof ValidationError) {
       return res.status(400).json({
         success: false,
         error: {
@@ -135,7 +136,7 @@ router.post("/login", loginRateLimit, async (req, res, next) => {
       data: result
     });
   } catch (error) {
-    if (error instanceof TypeError) {
+    if (error instanceof ValidationError) {
       return res.status(400).json({
         success: false,
         error: {
