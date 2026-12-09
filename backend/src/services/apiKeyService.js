@@ -2,12 +2,21 @@
 import pool from "../config/database.js";
 import { generateApiKey } from "../utils/apiKey.js";
 import redisClient from "../config/redis.js";
+import ValidationError from "../utils/ValidationError.js";
 
 function validateId(value, fieldName) {
   const id = String(value ?? "");
 
   if (!/^[1-9]\d*$/.test(id)) {
-    throw new TypeError(`${fieldName} must be a positive integer.`);
+    const code =
+      fieldName === "apiKeyId"
+        ? "INVALID_API_KEY_ID"
+        : "INVALID_API_KEY_INPUT";
+
+    throw new ValidationError(
+      `${fieldName} must be a positive integer.`,
+      code
+    );
   }
 
   return id;
@@ -15,13 +24,15 @@ function validateId(value, fieldName) {
 
 function validateName(name) {
   if (typeof name !== "string" || !name.trim()) {
-    throw new TypeError("API key name is required.");
+    throw new ValidationError("API key name is required.");
   }
 
   const cleanName = name.trim();
 
   if (cleanName.length > 100) {
-    throw new TypeError("API key name cannot exceed 100 characters.");
+    throw new ValidationError(
+      "API key name cannot exceed 100 characters."
+    );
   }
 
   return cleanName;
@@ -35,11 +46,11 @@ function validateExpiration(expiresAt) {
   const date = new Date(expiresAt);
 
   if (Number.isNaN(date.getTime())) {
-    throw new TypeError("expiresAt must be a valid date.");
+    throw new ValidationError("expiresAt must be a valid date.");
   }
 
   if (date.getTime() <= Date.now()) {
-    throw new TypeError("expiresAt must be in the future.");
+    throw new ValidationError("expiresAt must be in the future.");
   }
 
   return date.toISOString();
@@ -53,7 +64,7 @@ function validateRateLimit(value, fieldName, defaultValue) {
   const number = Number(value);
 
   if (!Number.isSafeInteger(number) || number < 1) {
-    throw new TypeError(
+    throw new ValidationError(
       `${fieldName} must be a positive safe integer.`
     );
   }
@@ -64,11 +75,11 @@ function validateRateLimit(value, fieldName, defaultValue) {
 // Validate API key scopes.
 function validateScopes(scopes = ["*"]) {
   if (!Array.isArray(scopes) || scopes.length === 0) {
-    throw new TypeError("scopes must be a non-empty array.");
+    throw new ValidationError("scopes must be a non-empty array.");
   }
 
   if (scopes.length > 50) {
-    throw new TypeError("A maximum of 50 scopes is allowed.");
+    throw new ValidationError("A maximum of 50 scopes is allowed.");
   }
 
   const validMethods = [
@@ -83,7 +94,9 @@ function validateScopes(scopes = ["*"]) {
 
   const cleanScopes = scopes.map((scope) => {
     if (typeof scope !== "string" || !scope.trim()) {
-      throw new TypeError("Each scope must be a non-empty string.");
+      throw new ValidationError(
+        "Each scope must be a non-empty string."
+      );
     }
 
     const cleanScope = scope.trim();
@@ -97,7 +110,7 @@ function validateScopes(scopes = ["*"]) {
     );
 
     if (!match || !validMethods.includes(match[1])) {
-      throw new TypeError(
+      throw new ValidationError(
         `Invalid scope: ${cleanScope}. Use METHOD:/path or *.`
       );
     }
@@ -109,17 +122,18 @@ function validateScopes(scopes = ["*"]) {
     cleanScopes.includes("*") &&
     cleanScopes.length !== 1
   ) {
-    throw new TypeError(
+    throw new ValidationError(
       'The "*" scope cannot be combined with other scopes.'
     );
   }
 
   if (new Set(cleanScopes).size !== cleanScopes.length) {
-    throw new TypeError("Duplicate scopes are not allowed.");
+    throw new ValidationError("Duplicate scopes are not allowed.");
   }
 
   return cleanScopes;
 }
+
 
 
 // ============================================
@@ -210,12 +224,10 @@ export async function listApiKeys({
   const allowedStatuses = ["all", "active", "expired", "revoked"];
 
   if (!allowedStatuses.includes(status)) {
-    const error = new TypeError(
-      "status must be one of: all, active, expired, revoked."
+    throw new ValidationError(
+      "status must be one of: all, active, expired, revoked.",
+      "INVALID_API_KEY_STATUS"
     );
-
-    error.code = "INVALID_API_KEY_STATUS";
-    throw error;
   }
 
   let validExpiringDays = null;
@@ -228,12 +240,10 @@ export async function listApiKeys({
       validExpiringDays < 1 ||
       validExpiringDays > 365
     ) {
-      const error = new TypeError(
-        "expiringWithinDays must be an integer between 1 and 365."
+      throw new ValidationError(
+        "expiringWithinDays must be an integer between 1 and 365.",
+        "INVALID_EXPIRATION_WINDOW"
       );
-
-      error.code = "INVALID_EXPIRATION_WINDOW";
-      throw error;
     }
   }
 
@@ -304,12 +314,10 @@ export async function getApiKeyInsights({
     validRecentDays < 1 ||
     validRecentDays > 365
   ) {
-    const error = new TypeError(
-      "recentWithinDays must be an integer between 1 and 365."
+    throw new ValidationError(
+      "recentWithinDays must be an integer between 1 and 365.",
+      "INVALID_RECENT_WINDOW"
     );
-
-    error.code = "INVALID_RECENT_WINDOW";
-    throw error;
   }
 
   if (
@@ -317,12 +325,10 @@ export async function getApiKeyInsights({
     validExpiringDays < 1 ||
     validExpiringDays > 365
   ) {
-    const error = new TypeError(
-      "expiringWithinDays must be an integer between 1 and 365."
+    throw new ValidationError(
+      "expiringWithinDays must be an integer between 1 and 365.",
+      "INVALID_EXPIRATION_WINDOW"
     );
-
-    error.code = "INVALID_EXPIRATION_WINDOW";
-    throw error;
   }
 
   const result = await pool.query(
@@ -419,9 +425,12 @@ export async function getApiKeyUsage({
   const validProjectId = validateId(projectId, "projectId");
   const validApiKeyId = validateId(apiKeyId, "apiKeyId");
 
-  if (![7, 30, 90].includes(Number(days))) {
-    throw new TypeError("days must be 7, 30, or 90.");
-  }
+ if (![7, 30, 90].includes(Number(days))) {
+  throw new ValidationError(
+    "days must be 7, 30, or 90.",
+    "INVALID_DAYS"
+  );
+}
 
   const validDays = Number(days);
 
@@ -612,14 +621,14 @@ export async function updateApiKeyRateLimit({
   rateLimitWindowMs
 }) {
   if (rateLimitMax === undefined || rateLimitMax === null) {
-    throw new TypeError("rateLimitMax is required.");
+    throw new ValidationError("rateLimitMax is required.");
   }
 
   if (
     rateLimitWindowMs === undefined ||
     rateLimitWindowMs === null
   ) {
-    throw new TypeError("rateLimitWindowMs is required.");
+    throw new ValidationError("rateLimitWindowMs is required.");
   }
 
   const validProjectId = validateId(projectId, "projectId");
@@ -675,7 +684,7 @@ export async function updateApiKeyScopes({
   scopes
 }) {
   if (scopes === undefined || scopes === null) {
-    throw new TypeError("scopes is required.");
+    throw new ValidationError("scopes is required.");
   }
 
   const validProjectId = validateId(projectId, "projectId");

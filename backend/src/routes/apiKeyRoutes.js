@@ -4,6 +4,7 @@ import { apiKeyAuth } from "../middleware/apiKeyAuth.js";
 import { apiRateLimit } from "../middleware/apiRateLimit.js";
 import usageLogger from "../middleware/usageLogger.js";
 import { logAuditEvent } from "../services/auditLogService.js";
+import ValidationError from "../utils/ValidationError.js";
 
 import {
     createApiKey,
@@ -395,7 +396,7 @@ router.post("/", async (req, res, next) => {
             data: result
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (error instanceof ValidationError) {
             return res.status(400).json({
                 success: false,
                 error: {
@@ -483,7 +484,7 @@ router.get("/:id/usage", async (req, res, next) => {
             data
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (error instanceof ValidationError) {
             return res.status(400).json({
                 success: false,
                 error: {
@@ -522,7 +523,7 @@ router.get("/:id/rate-limit", async (req, res, next) => {
             data
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (error instanceof ValidationError) {
             return res.status(400).json({
                 success: false,
                 error: {
@@ -590,7 +591,7 @@ router.patch("/:id/rate-limit", async (req, res, next) => {
             }
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (error instanceof ValidationError) {
             return res.status(400).json({
                 success: false,
                 error: {
@@ -697,7 +698,7 @@ router.patch("/:id/scopes", async (req, res, next) => {
             }
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (error instanceof ValidationError) {
             return res.status(400).json({
                 success: false,
                 error: {
@@ -755,7 +756,7 @@ router.post("/:id/rotate", async (req, res, next) => {
             }
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (error instanceof ValidationError) {
             return res.status(400).json({
                 success: false,
                 error: {
@@ -815,7 +816,7 @@ router.delete("/:id", async (req, res, next) => {
             data: revokedKey
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (error instanceof ValidationError) {
             return res.status(400).json({
                 success: false,
                 error: {

@@ -11,6 +11,7 @@ import {
 
 import { createApiKey } from "../services/apiKeyService.js";
 import { logAuditEvent } from "../services/auditLogService.js";
+import ValidationError from "../utils/ValidationError.js";
 
 const router = Router();
 
@@ -224,7 +225,7 @@ router.post("/:id/keys", async (req, res, next) => {
       data: result
     });
   } catch (error) {
-    if (error instanceof TypeError) {
+      if (error instanceof ValidationError) {
       return res.status(400).json({
         success: false,
         error: {

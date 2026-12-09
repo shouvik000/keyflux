@@ -1,8 +1,9 @@
-﻿class ValidationError extends Error {
-  constructor(message) {
+
+class ValidationError extends Error {
+  constructor(message, code = "INVALID_INPUT") {
     super(message);
     this.name = "ValidationError";
-    this.code = "INVALID_INPUT";
+    this.code = code;
   }
 }
 
