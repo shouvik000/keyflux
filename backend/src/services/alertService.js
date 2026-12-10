@@ -151,7 +151,9 @@ function validateAlertFilters({ page, limit, alertType }) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
     throw new TypeError("Limit must be between 1 and 100.");
   }
-
+     if (!Number.isSafeInteger((page - 1) * limit)) {
+    throw new TypeError("Page must be a positive integer.");
+  }
   if (
     alertType !== null &&
     !ALLOWED_ALERT_TYPES.includes(alertType)

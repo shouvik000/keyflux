@@ -293,6 +293,13 @@ describe("API Usage Alerts", () => {
             invalidLimit.body.error.code,
             "INVALID_LIMIT"
         );
+
+          const unsafeOffset = await request(app)
+            .get("/api/v1/alerts?page=90071992547411&limit=100")
+            .set("x-api-key", managementApiKey);
+
+        assert.equal(unsafeOffset.status, 400);
+        assert.equal(unsafeOffset.body.error.code, "INVALID_PAGE");
     });
 
     // Test 7: Retrieve an individual alert.

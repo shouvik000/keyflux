@@ -394,6 +394,14 @@ describe("Analytics API Integration Tests", () => {
             {
                 url: "/api/v1/analytics/logs?statusCode=99",
                 code: "INVALID_STATUS_CODE"
+            },
+            {
+                url: "/api/v1/analytics/logs?page=9007199254740992",
+                code: "INVALID_PAGE"
+            },
+            {
+                url: `/api/v1/analytics/logs?page=${"9".repeat(400)}`,
+                code: "INVALID_PAGE"
             }
         ];
 

@@ -532,6 +532,19 @@ function validateLogsQuery(req, res, next) {
   const page = Number(rawPage);
   const limit = Number(rawLimit);
 
+  if (
+    !Number.isSafeInteger(page) ||
+    !Number.isSafeInteger((page - 1) * limit)
+  ) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: "INVALID_PAGE",
+        message: "Page must be a positive integer."
+      }
+    });
+  }
+
   const allowedMethods = [
     "GET",
     "POST",
