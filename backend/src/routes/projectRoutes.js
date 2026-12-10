@@ -19,7 +19,7 @@ const router = Router();
 router.use(userAuth);
 
 function handleError(error, res, next) {
-  if (error.code === "INVALID_INPUT") {
+  if (error instanceof ValidationError) {
     return res.status(400).json({
       success: false,
       error: { code: error.code, message: error.message }

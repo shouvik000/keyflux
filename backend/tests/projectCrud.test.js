@@ -51,7 +51,83 @@ test("project CRUD works for an authenticated owner", async () => {
     const token = login.body.data.token;
     assert.ok(token);
 
+    // Invalid project creation inputs.
     const auth = { Authorization: `Bearer ${token}` };
+    const missingName = await request(app)
+      .post(projectsUrl)
+      .set(auth)
+      .send({});
+
+    assert.equal(missingName.status, 400);
+    assert.equal(missingName.body.error.code, "INVALID_INPUT");
+
+    const blankName = await request(app)
+      .post(projectsUrl)
+      .set(auth)
+      .send({ name: "   " });
+
+    assert.equal(blankName.status, 400);
+
+    const longName = await request(app)
+      .post(projectsUrl)
+      .set(auth)
+      .send({ name: "A".repeat(121) });
+
+    assert.equal(longName.status, 400);
+
+    const invalidDescription = await request(app)
+      .post(projectsUrl)
+      .set(auth)
+      .send({
+        name: `Invalid Description ${uniqueId}`,
+        description: 123
+      });
+
+    assert.equal(invalidDescription.status, 400);
+
+    const longDescription = await request(app)
+      .post(projectsUrl)
+      .set(auth)
+      .send({
+        name: `Long Description ${uniqueId}`,
+        description: "A".repeat(10001)
+      });
+
+    assert.equal(longDescription.status, 400);
+
+    // Invalid project update inputs.
+    const emptyUpdate = await request(app)
+      .patch(`${projectsUrl}/1`)
+      .set(auth)
+      .send({});
+
+    assert.equal(emptyUpdate.status, 400);
+
+    const unknownUpdateField = await request(app)
+      .patch(`${projectsUrl}/1`)
+      .set(auth)
+      .send({ user_id: 999 });
+    assert.equal(unknownUpdateField.status, 400);
+
+    // Invalid project IDs.
+    const invalidProjectId = await request(app)
+      .get(`${projectsUrl}/invalid-id`)
+      .set(auth);
+
+    assert.equal(invalidProjectId.status, 400);
+
+    const invalidUpdateId = await request(app)
+      .patch(`${projectsUrl}/0`)
+      .set(auth)
+      .send({ name: "Invalid ID" });
+
+    assert.equal(invalidUpdateId.status, 400);
+
+    const invalidDeleteId = await request(app)
+      .delete(`${projectsUrl}/abc`)
+      .set(auth);
+
+    assert.equal(invalidDeleteId.status, 400);
 
     // Protected routes must reject requests without authentication.
     const unauthenticatedList = await request(app)

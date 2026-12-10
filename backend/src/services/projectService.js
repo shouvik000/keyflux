@@ -1,19 +1,18 @@
 
 import pool from "../config/database.js";
+import ValidationError from "../utils/ValidationError.js";
 
 function validateProjectName(name) {
   if (typeof name !== "string" || !name.trim()) {
-    const error = new Error("Project name is required.");
-    error.code = "INVALID_INPUT";
-    throw error;
+    throw new ValidationError("Project name is required.");
   }
 
   const normalized = name.trim();
 
   if (normalized.length > 120) {
-    const error = new Error("Project name cannot exceed 120 characters.");
-    error.code = "INVALID_INPUT";
-    throw error;
+    throw new ValidationError(
+      "Project name cannot exceed 120 characters."
+    );
   }
 
   return normalized;
@@ -25,17 +24,17 @@ function validateDescription(description) {
   }
 
   if (typeof description !== "string") {
-    const error = new Error("Description must be a string or null.");
-    error.code = "INVALID_INPUT";
-    throw error;
+    throw new ValidationError(
+      "Description must be a string or null."
+    );
   }
 
   const normalized = description.trim();
 
   if (normalized.length > 10000) {
-    const error = new Error("Description cannot exceed 10000 characters.");
-    error.code = "INVALID_INPUT";
-    throw error;
+    throw new ValidationError(
+      "Description cannot exceed 10000 characters."
+    );
   }
 
   return normalized || null;
@@ -43,17 +42,13 @@ function validateDescription(description) {
 
 function validateProjectId(id) {
   if (!/^[1-9]\d*$/.test(String(id))) {
-    const error = new Error("A valid project ID is required.");
-    error.code = "INVALID_INPUT";
-    throw error;
+    throw new ValidationError("A valid project ID is required.");
   }
 
   const parsed = Number(id);
 
   if (!Number.isSafeInteger(parsed)) {
-    const error = new Error("A valid project ID is required.");
-    error.code = "INVALID_INPUT";
-    throw error;
+    throw new ValidationError("A valid project ID is required.");
   }
 
   return parsed;
@@ -114,9 +109,9 @@ export async function updateProject(userId, projectId, data) {
   const id = validateProjectId(projectId);
 
   if (!data || typeof data !== "object" || Array.isArray(data)) {
-    const error = new Error("A JSON object with project fields is required.");
-    error.code = "INVALID_INPUT";
-    throw error;
+    throw new ValidationError(
+      "A JSON object with project fields is required."
+    );
   }
 
   const allowedFields = ["name", "description"];
@@ -126,11 +121,9 @@ export async function updateProject(userId, projectId, data) {
     providedFields.length === 0 ||
     providedFields.some((field) => !allowedFields.includes(field))
   ) {
-    const error = new Error(
+    throw new ValidationError(
       "Provide name and/or description; no other fields can be updated."
     );
-    error.code = "INVALID_INPUT";
-    throw error;
   }
 
   const updates = [];
