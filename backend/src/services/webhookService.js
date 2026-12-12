@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 
 import pool from "../config/database.js";
+import ValidationError from "../utils/ValidationError.js";
 import { encryptWebhookSecret } from "./webhookCrypto.js";
 
 const ALLOWED_EVENTS = [
@@ -15,7 +16,7 @@ function validateProjectId(projectId) {
         !Number.isSafeInteger(Number(projectId)) ||
         Number(projectId) < 1
     ) {
-        throw new TypeError("Invalid project ID.");
+        throw new ValidationError("Invalid project ID.");
     }
 
     return Number(projectId);
@@ -26,7 +27,7 @@ function validateWebhookId(webhookId) {
         !Number.isSafeInteger(Number(webhookId)) ||
         Number(webhookId) < 1
     ) {
-        throw new TypeError("Invalid webhook ID.");
+        throw new ValidationError("Invalid webhook ID.");
     }
 
     return Number(webhookId);
@@ -38,7 +39,7 @@ function validateName(name) {
         name.trim().length < 1 ||
         name.trim().length > 100
     ) {
-        throw new TypeError(
+        throw new ValidationError(
             "Webhook name must contain between 1 and 100 characters."
         );
     }
@@ -48,7 +49,7 @@ function validateName(name) {
 
 function validateWebhookUrl(value) {
     if (typeof value !== "string" || value.length > 2048) {
-        throw new TypeError("Invalid webhook URL.");
+        throw new ValidationError("Invalid webhook URL.");
     }
 
     let parsedUrl;
@@ -56,7 +57,7 @@ function validateWebhookUrl(value) {
     try {
         parsedUrl = new URL(value);
     } catch {
-        throw new TypeError("Invalid webhook URL.");
+        throw new ValidationError("Invalid webhook URL.");
     }
 
     const hostname = parsedUrl.hostname
@@ -78,7 +79,7 @@ function validateWebhookUrl(value) {
         hostname.endsWith(".test") ||
         hostname.endsWith(".invalid")
     ) {
-        throw new TypeError(
+        throw new ValidationError(
             "Webhook URL must use HTTPS and a public hostname."
         );
     }
@@ -93,7 +94,7 @@ function validateEvents(events) {
         events.some((event) => !ALLOWED_EVENTS.includes(event)) ||
         new Set(events).size !== events.length
     ) {
-        throw new TypeError(
+        throw new ValidationError(
             "Select one or more valid, unique webhook events."
         );
     }
@@ -103,7 +104,7 @@ function validateEvents(events) {
 
 function validateActiveStatus(isActive) {
     if (typeof isActive !== "boolean") {
-        throw new TypeError("isActive must be a boolean.");
+        throw new ValidationError("isActive must be a boolean.");
     }
 
     return isActive;
@@ -214,7 +215,7 @@ export async function updateProjectWebhook(
         typeof updates !== "object" ||
         Array.isArray(updates)
     ) {
-        throw new TypeError("Invalid webhook updates.");
+        throw new ValidationError("Invalid webhook updates.");
     }
 
     const allowedFields = ["name", "url", "events", "isActive"];
@@ -227,7 +228,7 @@ export async function updateProjectWebhook(
             (field) => !allowedFields.includes(field)
         )
     ) {
-        throw new TypeError("Invalid webhook update fields.");
+        throw new ValidationError("Invalid webhook update fields.");
     }
 
     const values = [validProjectId, validWebhookId];

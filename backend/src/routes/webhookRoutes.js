@@ -4,7 +4,7 @@ import { Router } from "express";
 import { apiKeyAuth } from "../middleware/apiKeyAuth.js";
 import { apiRateLimit } from "../middleware/apiRateLimit.js";
 import usageLogger from "../middleware/usageLogger.js";
-
+import ValidationError from "../utils/ValidationError.js";
 import {
     createWebhook,
     listProjectWebhooks,
@@ -159,7 +159,7 @@ router.post("/", validateWebhookBody, async (req, res, next) => {
             data: result
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (error instanceof ValidationError) {
             return res.status(400).json({
                 success: false,
                 error: {
@@ -326,7 +326,7 @@ router.patch("/:id", validateWebhookId, async (req, res, next) => {
             data: { webhook }
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (error instanceof ValidationError) {
             return res.status(400).json({
                 success: false,
                 error: {

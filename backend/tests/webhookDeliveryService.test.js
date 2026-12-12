@@ -12,7 +12,9 @@ import redisClient, { connectRedis } from "../src/config/redis.js";
 import {
     claimWebhookDeliveries,
     markWebhookDeliverySuccess,
-    markWebhookDeliveryFailed
+    markWebhookDeliveryFailed,
+    listWebhookDeliveries,
+    retryWebhookDelivery
 } from "../src/services/webhookDeliveryService.js";
 
 describe("Webhook Delivery Queue Service", () => {
@@ -375,6 +377,97 @@ describe("Webhook Delivery Queue Service", () => {
         await assert.rejects(
             () => claimWebhookDeliveries("test-worker", 101),
             /Batch size/
+        );
+    });
+    it("should reject invalid IDs when listing webhook deliveries", async () => {
+        await assert.rejects(
+            () => listWebhookDeliveries({
+                projectId: 0,
+                webhookId: 1
+            }),
+            {
+                name: "ValidationError",
+                code: "INVALID_INPUT"
+            }
+        );
+
+        await assert.rejects(
+            () => listWebhookDeliveries({
+                projectId,
+                webhookId: -1
+            }),
+            {
+                name: "ValidationError",
+                code: "INVALID_INPUT"
+            }
+        );
+    });
+
+    it("should reject invalid pagination when listing webhook deliveries", async () => {
+        for (const limit of [0, 101, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+            await assert.rejects(
+                () => listWebhookDeliveries({
+                    projectId,
+                    webhookId: 1,
+                    limit
+                }),
+                {
+                    name: "ValidationError",
+                    code: "INVALID_INPUT"
+                }
+            );
+        }
+
+        for (const offset of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+            await assert.rejects(
+                () => listWebhookDeliveries({
+                    projectId,
+                    webhookId: 1,
+                    offset
+                }),
+                {
+                    name: "ValidationError",
+                    code: "INVALID_INPUT"
+                }
+            );
+        }
+    });
+
+    it("should reject invalid IDs when retrying webhook deliveries", async () => {
+        await assert.rejects(
+            () => retryWebhookDelivery({
+                projectId: 0,
+                webhookId: 1,
+                deliveryId: 1
+            }),
+            {
+                name: "ValidationError",
+                code: "INVALID_INPUT"
+            }
+        );
+
+        await assert.rejects(
+            () => retryWebhookDelivery({
+                projectId,
+                webhookId: 0,
+                deliveryId: 1
+            }),
+            {
+                name: "ValidationError",
+                code: "INVALID_INPUT"
+            }
+        );
+
+        await assert.rejects(
+            () => retryWebhookDelivery({
+                projectId,
+                webhookId: 1,
+                deliveryId: -1
+            }),
+            {
+                name: "ValidationError",
+                code: "INVALID_INPUT"
+            }
         );
     });
 });

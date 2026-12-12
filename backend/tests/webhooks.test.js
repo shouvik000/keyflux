@@ -289,6 +289,52 @@ describe("Webhook Management API", () => {
         assert.equal(response.status, 400);
     });
 
+
+    it("should reject unsupported webhook update fields", async () => {
+        const response = await request(app)
+            .patch(`/api/v1/webhooks/${webhookId}`)
+            .set("x-api-key", managementKey)
+            .send({
+                secret: "unauthorized-update"
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(
+            response.body.error.code,
+            "INVALID_WEBHOOK_UPDATE"
+        );
+    });
+
+    it("should reject an invalid webhook name during update", async () => {
+        const response = await request(app)
+            .patch(`/api/v1/webhooks/${webhookId}`)
+            .set("x-api-key", managementKey)
+            .send({
+                name: "   "
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(
+            response.body.error.code,
+            "INVALID_WEBHOOK_UPDATE"
+        );
+    });
+
+    it("should reject a non-boolean isActive value", async () => {
+        const response = await request(app)
+            .patch(`/api/v1/webhooks/${webhookId}`)
+            .set("x-api-key", managementKey)
+            .send({
+                isActive: "false"
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(
+            response.body.error.code,
+            "INVALID_WEBHOOK_UPDATE"
+        );
+    });
+
     it("should list webhook delivery history with pagination", async () => {
     const alertResult = await pool.query(
         `

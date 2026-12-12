@@ -1,8 +1,47 @@
 
 import pool from "../config/database.js";
+import ValidationError from "../utils/ValidationError.js";
 
 const MAX_ATTEMPTS = 5;
 const LOCK_TIMEOUT_SECONDS = 60;
+
+function validatePositiveId(value, fieldName) {
+    if (
+        !Number.isSafeInteger(Number(value)) ||
+        Number(value) < 1
+    ) {
+        throw new ValidationError(`Invalid ${fieldName}.`);
+    }
+
+    return Number(value);
+}
+
+function validateLimit(limit) {
+    if (
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > 100
+    ) {
+        throw new ValidationError(
+            "Limit must be an integer between 1 and 100."
+        );
+    }
+
+    return limit;
+}
+
+function validateOffset(offset) {
+    if (
+        !Number.isSafeInteger(offset) ||
+        offset < 0
+    ) {
+        throw new ValidationError(
+            "Offset must be a non-negative safe integer."
+        );
+    }
+
+    return offset;
+}
 
 /**
  * Atomically claim webhook deliveries that are ready to be processed.
@@ -38,22 +77,22 @@ export async function claimWebhookDeliveries(
                 WHERE status IN ('PENDING', 'FAILED')
                 AND attempts < $1
                 AND (
-                $4::bigint IS NULL
-                OR EXISTS (
-                SELECT 1
-                FROM webhooks AS webhook
-                WHERE webhook.id = webhook_deliveries.webhook_id
-                AND webhook.project_id = $4
-                )
-                )
-                    AND (
-                        next_retry_at IS NULL
-                        OR next_retry_at <= NOW()
+                    $4::bigint IS NULL
+                    OR EXISTS (
+                        SELECT 1
+                        FROM webhooks AS webhook
+                        WHERE webhook.id = webhook_deliveries.webhook_id
+                        AND webhook.project_id = $4
                     )
-                    AND (
-                        locked_at IS NULL
-                        OR locked_at < NOW() - ($2 * INTERVAL '1 second')
-                    )
+                )
+                AND (
+                    next_retry_at IS NULL
+                    OR next_retry_at <= NOW()
+                )
+                AND (
+                    locked_at IS NULL
+                    OR locked_at < NOW() - ($2 * INTERVAL '1 second')
+                )
                 ORDER BY created_at ASC, id ASC
                 LIMIT $3
                 FOR UPDATE SKIP LOCKED
@@ -202,7 +241,6 @@ export async function markWebhookDeliveryFailed({
     return result.rows[0] ?? null;
 }
 
-export { MAX_ATTEMPTS, LOCK_TIMEOUT_SECONDS };
 /**
  * List delivery history for a webhook belonging to a project.
  */
@@ -212,6 +250,11 @@ export async function listWebhookDeliveries({
     limit = 20,
     offset = 0
 }) {
+    const validProjectId = validatePositiveId(projectId, "project ID");
+    const validWebhookId = validatePositiveId(webhookId, "webhook ID");
+    const validLimit = validateLimit(limit);
+    const validOffset = validateOffset(offset);
+
     // Verify that the webhook belongs to this project.
     const webhookResult = await pool.query(
         `
@@ -220,7 +263,7 @@ export async function listWebhookDeliveries({
         WHERE id = $1
             AND project_id = $2
         `,
-        [webhookId, projectId]
+        [validWebhookId, validProjectId]
     );
 
     if (webhookResult.rowCount === 0) {
@@ -254,11 +297,12 @@ export async function listWebhookDeliveries({
         LIMIT $3
         OFFSET $4
         `,
-        [webhookId, projectId, limit, offset]
+        [validWebhookId, validProjectId, validLimit, validOffset]
     );
 
     return result.rows;
 }
+
 /**
  * Manually retry a failed webhook delivery.
  *
@@ -270,6 +314,10 @@ export async function retryWebhookDelivery({
     webhookId,
     deliveryId
 }) {
+    const validProjectId = validatePositiveId(projectId, "project ID");
+    const validWebhookId = validatePositiveId(webhookId, "webhook ID");
+    const validDeliveryId = validatePositiveId(deliveryId, "delivery ID");
+
     const result = await pool.query(
         `
         UPDATE webhook_deliveries AS delivery
@@ -298,7 +346,7 @@ export async function retryWebhookDelivery({
             delivery.next_retry_at,
             delivery.updated_at
         `,
-        [deliveryId, webhookId, projectId, MAX_ATTEMPTS]
+        [validDeliveryId, validWebhookId, validProjectId, MAX_ATTEMPTS]
     );
 
     if (result.rowCount === 1) {
@@ -323,7 +371,7 @@ export async function retryWebhookDelivery({
             AND webhook.id = $2
             AND webhook.project_id = $3
         `,
-        [deliveryId, webhookId, projectId]
+        [validDeliveryId, validWebhookId, validProjectId]
     );
 
     if (existingResult.rowCount === 0) {
@@ -335,3 +383,5 @@ export async function retryWebhookDelivery({
         delivery: existingResult.rows[0]
     };
 }
+
+export { MAX_ATTEMPTS, LOCK_TIMEOUT_SECONDS };
