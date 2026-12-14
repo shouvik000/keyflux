@@ -9,7 +9,6 @@ import {
   RefreshCw,
   Server,
   ShieldAlert,
-  TrendingUp,
   XCircle
 } from "lucide-react";
 import {

@@ -63,7 +63,34 @@ export default function ProjectsPage({
   }
 
   useEffect(() => {
-    loadProjects();
+    let active = true;
+
+    async function fetchProjects() {
+      try {
+        const response = await api.get("/projects");
+
+        if (active) {
+          setProjects(response.data.data.projects);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.error?.message ||
+              "Unable to load your projects."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchProjects();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   function openCreateForm() {
@@ -132,7 +159,7 @@ export default function ProjectsPage({
 
     if (!confirmed) return;
 
-    setError("");
+     setError("");
 
     try {
       await api.delete(`/projects/${project.id}`);

@@ -41,7 +41,7 @@ export default function App() {
       "",
       window.location.href
     );
-  }, [checkingSession]);
+  }, [checkingSession, user]);
 
   useEffect(() => {
     function handlePopState(event) {
