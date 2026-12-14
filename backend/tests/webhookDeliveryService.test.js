@@ -6,6 +6,7 @@ import request from "supertest";
 
 import app from "../src/app.js";
 app.set("trust proxy", "loopback");
+
 import pool from "../src/config/database.js";
 import redisClient, { connectRedis } from "../src/config/redis.js";
 
@@ -85,12 +86,14 @@ describe("Webhook Delivery Queue Service", () => {
 
         return deliveryResult.rows[0].id;
     }
+
     async function claimTestDeliveries(workerId, batchSize = 10) {
-    return claimWebhookDeliveries(workerId, batchSize, projectId);
-}
+        return claimWebhookDeliveries(workerId, batchSize, projectId);
+    }
 
     before(async () => {
         await connectRedis();
+
         const registerResponse = await request(app)
             .post("/api/v1/auth/register")
             .set("X-Forwarded-For", testIp)
@@ -125,7 +128,10 @@ describe("Webhook Delivery Queue Service", () => {
     });
 
     after(async () => {
-        if (redisClient.isOpen) await redisClient.quit();
+        if (redisClient.isOpen) {
+            await redisClient.quit();
+        }
+
         await pool.query(
             "DELETE FROM users WHERE email = $1",
             [email]
@@ -226,6 +232,63 @@ describe("Webhook Delivery Queue Service", () => {
         );
 
         assert.equal(result.rows[0].locked_by, "recovery-worker");
+    });
+
+    it("should prevent a stale worker from updating a reclaimed delivery", async () => {
+        const deliveryId = await createDelivery();
+
+        await claimTestDeliveries("stale-worker", 10);
+
+        await pool.query(
+            `
+            UPDATE webhook_deliveries
+            SET locked_at = NOW() - INTERVAL '61 seconds'
+            WHERE id = $1
+            `,
+            [deliveryId]
+        );
+
+        const reclaimed = await claimTestDeliveries(
+            "recovery-worker",
+            10
+        );
+
+        assert.ok(
+            reclaimed.some(
+                delivery =>
+                    String(delivery.delivery_id) === String(deliveryId)
+            )
+        );
+
+        const staleSuccess = await markWebhookDeliverySuccess({
+            deliveryId,
+            workerId: "stale-worker",
+            responseStatus: 200,
+            responseBody: "Stale success"
+        });
+
+        const staleFailure = await markWebhookDeliveryFailed({
+            deliveryId,
+            workerId: "stale-worker",
+            responseStatus: 500,
+            responseBody: "Stale failure"
+        });
+
+        assert.equal(staleSuccess, false);
+        assert.equal(staleFailure, null);
+
+        const result = await pool.query(
+            `
+            SELECT status, locked_by, attempts
+            FROM webhook_deliveries
+            WHERE id = $1
+            `,
+            [deliveryId]
+        );
+
+        assert.equal(result.rows[0].status, "PENDING");
+        assert.equal(result.rows[0].locked_by, "recovery-worker");
+        assert.equal(result.rows[0].attempts, 2);
     });
 
     it("should mark successful deliveries and release their leases", async () => {
@@ -378,7 +441,23 @@ describe("Webhook Delivery Queue Service", () => {
             () => claimWebhookDeliveries("test-worker", 101),
             /Batch size/
         );
+
+        await assert.rejects(
+            () => claimWebhookDeliveries("test-worker", 10, 0),
+            /Invalid project ID/
+        );
+
+        await assert.rejects(
+            () => claimWebhookDeliveries("test-worker", 10, -1),
+            /Invalid project ID/
+        );
+
+        await assert.rejects(
+            () => claimWebhookDeliveries("test-worker", 10, "invalid"),
+            /Invalid project ID/
+        );
     });
+
     it("should reject invalid IDs when listing webhook deliveries", async () => {
         await assert.rejects(
             () => listWebhookDeliveries({

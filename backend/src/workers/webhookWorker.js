@@ -7,11 +7,11 @@ import pool from "../config/database.js";
 import logger from "../config/logger.js";
 
 import {
+    MAX_ATTEMPTS,
     claimWebhookDeliveries,
     markWebhookDeliverySuccess,
     markWebhookDeliveryFailed
 } from "../services/webhookDeliveryService.js";
-
 import {
     decryptWebhookSecret,
     signWebhookPayload
@@ -45,7 +45,7 @@ async function markWebhookDeliveryInactive(deliveryId) {
         UPDATE webhook_deliveries
         SET
             status = 'FAILED',
-            attempts = 5,
+            attempts = $3,
             response_status = NULL,
             response_body = 'Webhook is inactive.',
             next_retry_at = NULL,
@@ -55,7 +55,7 @@ async function markWebhookDeliveryInactive(deliveryId) {
         WHERE id = $1
             AND locked_by = $2
         `,
-        [deliveryId, WORKER_ID]
+        [deliveryId, WORKER_ID, MAX_ATTEMPTS]
     );
 }
 
@@ -155,29 +155,42 @@ async function processDelivery(delivery) {
                     deliveryId,
                     statusCode: response.statusCode,
                     attempts: failed.attempts,
-                    maxAttempts: 5
+                    maxAttempts: MAX_ATTEMPTS
                 },
                 "Webhook delivery failed"
             );
         }
     } catch (error) {
-        const failed = await markWebhookDeliveryFailed({
-            deliveryId,
-            workerId: WORKER_ID,
-            responseStatus: null,
-            responseBody: error.message || "Webhook delivery request failed."
-        });
+        try {
+            const failed = await markWebhookDeliveryFailed({
+                deliveryId,
+                workerId: WORKER_ID,
+                responseStatus: null,
+                responseBody:
+                    error.message || "Webhook delivery request failed."
+            });
 
-        if (failed) {
+            if (failed) {
+                logger.error(
+                    {
+                        err: error,
+                        workerId: WORKER_ID,
+                        deliveryId,
+                        attempts: failed.attempts,
+                        maxAttempts: MAX_ATTEMPTS
+                    },
+                    "Webhook delivery processing failed"
+                );
+            }
+        } catch (updateError) {
             logger.error(
                 {
-                    err: error,
+                    err: updateError,
+                    originalErrorName: error.name,
                     workerId: WORKER_ID,
-                    deliveryId,
-                    attempts: failed.attempts,
-                    maxAttempts: 5
+                    deliveryId
                 },
-                "Webhook delivery processing failed"
+                "Failed to record webhook delivery failure"
             );
         }
     }

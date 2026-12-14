@@ -64,6 +64,10 @@ export async function claimWebhookDeliveries(
         throw new Error("Batch size must be between 1 and 100.");
     }
 
+    if (projectId !== null) {
+        projectId = validatePositiveId(projectId, "project ID");
+    }
+
     const client = await pool.connect();
 
     try {

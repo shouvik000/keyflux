@@ -36,7 +36,9 @@ describe("Webhook URL Security", () => {
             assert.equal(isPublicIp("::1"), false);
             assert.equal(isPublicIp("fc00::1"), false);
             assert.equal(isPublicIp("fe80::1"), false);
-        });         it("should block reserved and documentation IPv4 addresses", () => {
+        });
+
+        it("should block reserved and documentation IPv4 addresses", () => {
             assert.equal(isPublicIp("192.0.2.1"), false);
             assert.equal(isPublicIp("198.51.100.1"), false);
             assert.equal(isPublicIp("203.0.113.1"), false);
@@ -79,6 +81,25 @@ describe("Webhook URL Security", () => {
             assert.equal(result[0].address, "8.8.8.8");
             assert.equal(result[1].family, 6);
         });
+
+        it("should reject DNS records with invalid or mismatched address families", async () => {
+            const invalidRecords = [
+                { address: "8.8.8.8", family: 6 },
+                { address: "2606:4700:4700::1111", family: 4 },
+                { address: "8.8.8.8" },
+                { address: "8.8.8.8", family: 0 }
+            ];
+
+            for (const record of invalidRecords) {
+                const mockResolver = async () => [record];
+
+                await assert.rejects(
+                    resolvePublicWebhookHost("example.com", mockResolver),
+                    /invalid or non-public IP address/
+                );
+            }
+        });
+
 
         it("should reject a hostname resolving to a private IP", async () => {
             const mockResolver = async () => [

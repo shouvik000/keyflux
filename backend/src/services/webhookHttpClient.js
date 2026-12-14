@@ -13,7 +13,8 @@ export async function sendWebhookRequest({
     payload,
     signature,
     resolver,
-    requestImpl = https.request
+    requestImpl = https.request,
+    requestTimeoutMs = REQUEST_TIMEOUT_MS
 }) {
     if (typeof url !== "string") {
         throw new TypeError("Invalid webhook URL.");
@@ -59,6 +60,7 @@ export async function sendWebhookRequest({
         let settled = false;
         let responseBytes = 0;
         let responseBody = "";
+        let deadline;
 
         const finish = (callback, value) => {
             if (settled) {
@@ -66,6 +68,7 @@ export async function sendWebhookRequest({
             }
 
             settled = true;
+            clearTimeout(deadline);
             callback(value);
         };
 
@@ -130,14 +133,19 @@ export async function sendWebhookRequest({
                     finish(reject, error);
                 });
             }
-        );
+            );
 
-        request.setTimeout(REQUEST_TIMEOUT_MS, () => {
+        deadline = setTimeout(() => {
+            request.destroy(
+                new Error("Webhook request exceeded total time limit.")
+            );
+        }, requestTimeoutMs);
+
+        request.setTimeout(requestTimeoutMs, () => {
             request.destroy(
                 new Error("Webhook request timed out.")
             );
         });
-
         request.on("error", (error) => {
             finish(reject, error);
         });

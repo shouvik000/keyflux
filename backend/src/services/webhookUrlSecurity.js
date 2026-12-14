@@ -62,13 +62,20 @@ export async function resolvePublicWebhookHost(
     }
 
     for (const record of addresses) {
+        const actualFamily =
+            typeof record?.address === "string"
+                ? isIP(record.address)
+                : 0;
+
         if (
             !record ||
-            typeof record.address !== "string" ||
+            actualFamily === 0 ||
+            ![4, 6].includes(record.family) ||
+            actualFamily !== record.family ||
             !isPublicIp(record.address)
         ) {
             throw new TypeError(
-                "Webhook hostname resolves to a non-public IP address."
+                "Webhook hostname resolves to an invalid or non-public IP address."
             );
         }
     }

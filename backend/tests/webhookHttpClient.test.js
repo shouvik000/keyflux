@@ -12,13 +12,15 @@ const TEST_PAYLOAD = JSON.stringify({ event: "RATE_LIMIT_WARNING" });
 
 function createMockRequest({
     statusCode = 200,
-    responseBody = '{"received":true}'
+    responseBody = '{"received":true}',
+    autoRespond = true
 } = {}) {
     let requestOptions;
     let requestCallback;
     let sentPayload;
     let timeout;
     let destroyedError;
+    let response;
 
     const request = new EventEmitter();
 
@@ -35,17 +37,19 @@ function createMockRequest({
     request.end = (payload) => {
         sentPayload = payload;
 
-        const response = new EventEmitter();
+        response = new EventEmitter();
         response.statusCode = statusCode;
 
         requestCallback(response);
 
-        queueMicrotask(() => {
-            if (!destroyedError) {
-                response.emit("data", Buffer.from(responseBody));
-                response.emit("end");
-            }
-        });
+        if (autoRespond) {
+            queueMicrotask(() => {
+                if (!destroyedError) {
+                    response.emit("data", Buffer.from(responseBody));
+                    response.emit("end");
+                }
+            });
+        }
     };
 
     return {
@@ -54,18 +58,27 @@ function createMockRequest({
             requestCallback = callback;
             return request;
         },
+
         get options() {
             return requestOptions;
         },
+
         get payload() {
             return sentPayload;
         },
+
         get timeout() {
             return timeout;
         },
+
         get destroyedError() {
             return destroyedError;
         },
+
+        get response() {
+            return response;
+        },
+
         request
     };
 }
@@ -117,6 +130,56 @@ describe("Webhook HTTPS Client", () => {
             lookupResult,
             [null, "8.8.8.8", 4]
         );
+    });
+
+    it("should enforce a total request deadline", async () => {
+        const mock = createMockRequest({
+            autoRespond: false
+        });
+
+        const requestPromise = sendWebhookRequest({
+            url: "https://example.com/webhook",
+            payload: TEST_PAYLOAD,
+            signature: TEST_SIGNATURE,
+            resolver: async () => [
+                { address: "8.8.8.8", family: 4 }
+            ],
+            requestImpl: mock.implementation,
+            requestTimeoutMs: 20
+        });
+
+        await assert.rejects(
+            requestPromise,
+            /exceeded total time limit/
+        );
+
+        assert.ok(mock.destroyedError);
+
+        assert.match(
+            mock.destroyedError.message,
+            /exceeded total time limit/
+        );
+    });
+
+    it("should reject responses exceeding the maximum size", async () => {
+        const mock = createMockRequest({
+            responseBody: "a".repeat(16 * 1024 + 1)
+        });
+
+        await assert.rejects(
+            sendWebhookRequest({
+                url: "https://example.com/webhook",
+                payload: TEST_PAYLOAD,
+                signature: TEST_SIGNATURE,
+                resolver: async () => [
+                    { address: "8.8.8.8", family: 4 }
+                ],
+                requestImpl: mock.implementation
+            }),
+            /response exceeded size limit/
+        );
+
+        assert.ok(mock.destroyedError);
     });
 
     it("should reject a hostname resolving to a private IP", async () => {
